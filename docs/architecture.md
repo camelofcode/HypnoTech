@@ -3,8 +3,7 @@
 HypnoTech is a set of ASP.NET Core libraries used by a host application. It is organised
 around four functional modules—CMS, Common, Ecommerce, and Media—with shared frontend
 and MongoDB infrastructure. The physical project layout matches those functional areas
-under `src/`; production consumers remain pinned to the preserved support branch whose
-project paths are unchanged.
+under `src/`. The runtime libraries are also available as versioned NuGet packages.
 
 ```mermaid
 flowchart LR
@@ -178,15 +177,14 @@ code.
 
 ## Compatibility boundaries
 
-The current production baseline is engine commit `95c9f6a`, MongoDB.Driver 3.4.3, and
-MongoDB Server 4.0.3. Until targeted tests and a migration plan say otherwise:
+The historical production baseline used engine commit `95c9f6a`, MongoDB.Driver
+3.4.3, and MongoDB Server 4.0.3. The following contracts apply across the 1.1 line.
 
 - persisted BSON names and collection names are contracts;
 - public namespaces, assemblies, routes, and static asset paths remain stable;
 - public repository and I/O-bound service contracts on `main` are async-only;
 - ordered moves swap adjacent items and treat collection boundaries as no-ops;
-- generated bundles change only through their source and build tool;
-- production sites remain on the preserved support branch.
+- generated bundles change only through their source and build tool.
 
 See [compatibility.md](compatibility.md) for current guarantees. The completed
 [public-readiness programme](archive/public-readiness-plan.md) is retained as a
