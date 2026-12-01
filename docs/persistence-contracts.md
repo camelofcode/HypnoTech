@@ -8,7 +8,7 @@ use only the public async repository interfaces.
 The executable contracts are in `tests/HypnoTech.Persistence.ContractTests`. A provider
 test project supplies the relevant contract context, creates its real repository
 implementations, and inherits the CMS, Common, Ecommerce, and Media abstract suites.
-The MongoDB adapters run every inherited fact against MongoDB 4.0.3, 8.0.32, and 9.0.4.
+The MongoDB adapters run every inherited fact against MongoDB 4.0.3, 8.0.32, and 9.0.8.
 The EF adapters run the same facts against PostgreSQL 18.1 and SQL Server 2022 CU22
 GDR1 through Testcontainers.
 

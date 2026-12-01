@@ -17,7 +17,7 @@ test covers the combination.
 | MongoDB.Driver | 3.4.3 | Current package version in every MongoDB implementation |
 | MongoDB Server | 4.0.3 | Current live-site version; repository contracts pass against the exact container image |
 | Supported MongoDB target | 8.0.32 | Same repository contracts pass against the pinned supported release |
-| Current MongoDB target | 9.0.4 | Same repository contracts pass against the pinned current major release |
+| Current MongoDB target | 9.0.8 | Same authenticated repository contracts pass against the pinned current major release |
 | EF Core / Relational / SQL Server provider | 10.0.14 | Release build and inherited relational contracts |
 | Npgsql EF provider / Npgsql | 10.0.3 | PostgreSQL contracts against `postgres:18.1-alpine` |
 | SQL Server | 2022 CU22 GDR1 | SQL Server contracts against the exact Microsoft container tag |
@@ -55,9 +55,16 @@ reversible migration plan before changing this pair.
 
 MongoDB 4.0.3 is an old production constraint, not a recommendation for new
 deployments. The additional `mongo:8.0.32-noble` target is supported through October
-2029, while `mongo:9.0.4` exercises the current major release. Neither replaces the
+2029, while `mongo:9.0.8-resolute` exercises the current major release. All three
+contract targets require authentication. Neither newer target replaces the
 production-baseline test. These contracts verify the engine operations they cover;
 they do not claim support for every MongoDB 9.0 feature.
+
+Applications may set `Mongo:ConnectionString` (or the environment variable
+`Mongo__ConnectionString`) to an authenticated MongoDB URI. When it is absent, the
+historic `Mongo:Server` plus `Mongo:Port` configuration remains the connection-string
+source for compatibility. The repository implementations and MongoDB Serilog sink use
+the same resolution rule.
 
 ## Platform policy
 
@@ -67,7 +74,7 @@ Windows and Intel macOS runners as informative, non-blocking portability checks.
 jobs are visibility, not support claims; only the required Linux jobs gate releases.
 
 GitHub's current Ubuntu 24.04 runner uses Linux kernel 7.0. The pinned MongoDB 4.0.3,
-8.0.32, and 9.0.4 compatibility containers include releases that reject Linux kernel
+8.0.32, and 9.0.8 compatibility containers include releases that reject Linux kernel
 6.19 and newer, so container-backed CI is pinned to the standard Ubuntu 22.04 runner.
 The required Release build and container-free suites remain on Ubuntu 24.04; this is a
 host-kernel compatibility constraint, not a paid or custom runner.

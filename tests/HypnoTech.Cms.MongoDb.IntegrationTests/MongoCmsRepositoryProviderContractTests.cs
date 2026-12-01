@@ -113,8 +113,7 @@ public sealed class MongoCmsRepositoryProviderContractTests :
             ProviderName = $"MongoDB {target.Name}";
             _options = Options.Create(new MongoOptions
             {
-                Server = target.Host,
-                Port = target.Port,
+                ConnectionString = target.ConnectionString,
                 Database = $"htpc_{target.Name.Replace('-', '_').Replace('.', '_')}_{Guid.NewGuid():N}"
             });
             SelectListRepository = new SelectListRepository(_options);

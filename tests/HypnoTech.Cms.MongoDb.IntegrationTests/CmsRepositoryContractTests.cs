@@ -106,8 +106,7 @@ public sealed partial class CmsRepositoryContractTests : IDisposable
         {
             var options = Options.Create(new MongoOptions
             {
-                Server = target.Host,
-                Port = target.Port,
+                ConnectionString = target.ConnectionString,
                 Database = $"hypnotech_{target.Name.Replace('-', '_').Replace('.', '_')}_{Guid.NewGuid():N}"
             });
 

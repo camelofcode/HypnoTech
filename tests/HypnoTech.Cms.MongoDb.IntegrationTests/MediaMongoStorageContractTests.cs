@@ -69,8 +69,7 @@ public sealed partial class CmsRepositoryContractTests
         {
             var options = Options.Create(new MongoOptions
             {
-                Server = target.Host,
-                Port = target.Port,
+                ConnectionString = target.ConnectionString,
                 Database = $"ht_ms_{target.Name.Replace('-', '_').Replace('.', '_')}_{Guid.NewGuid():N}"
             });
 

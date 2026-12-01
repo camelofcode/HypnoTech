@@ -15,13 +15,17 @@ namespace HypnoTech.MongoDb
     {
         public static void MongoDb(LoggerConfiguration config, HostBuilderContext context, string siteName)
         {
-            var connectionString = $"mongodb://{context.Configuration["Mongo:Server"]}:{context.Configuration["Mongo:Port"]}/{context.Configuration["Mongo:Database"]}";
+            var configuredConnectionString = context.Configuration["Mongo:ConnectionString"];
+            var connectionString = string.IsNullOrWhiteSpace(configuredConnectionString)
+                ? $"mongodb://{context.Configuration["Mongo:Server"]}:{context.Configuration["Mongo:Port"]}"
+                : configuredConnectionString;
+            var databaseName = context.Configuration["Mongo:Database"];
 
             config
                 .Enrich.WithSiteName(siteName)
                 .WriteTo.Async(
                     writeTo => writeTo.Sink(
-                        new MongoDbLogEventSink(connectionString, "serilog", 50, 1000),
+                        new MongoDbLogEventSink(connectionString, databaseName, "serilog", 50, 1000),
                         LogEventLevel.Warning),
                     bufferSize: 1000,
                     blockWhenFull: false);
@@ -40,13 +44,13 @@ namespace HypnoTech.MongoDb
 
         public MongoDbLogEventSink(
             string connectionString,
+            string databaseName,
             string collectionName,
             int cappedMaxSizeMb,
             long cappedMaxDocuments)
         {
-            var mongoUrl = MongoUrl.Create(connectionString);
-            var client = new MongoClient(mongoUrl);
-            _database = client.GetDatabase(mongoUrl.DatabaseName);
+            var client = new MongoClient(connectionString);
+            _database = client.GetDatabase(databaseName);
             _collectionName = collectionName;
             _collection = _database.GetCollection<BsonDocument>(collectionName);
             _cappedMaxSizeBytes = cappedMaxSizeMb * 1024L * 1024L;
