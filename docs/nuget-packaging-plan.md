@@ -1,65 +1,54 @@
-# Public NuGet packaging plan
+# Private NuGet releases
 
-Public NuGet distribution remains deferred after the GitHub source releases. The goal
-is to let future consumers use exact package versions instead of project references
-without accidentally publishing incomplete, inseparable, or misleading packages.
+Publishing a GitHub Release for a tag such as `v1.1.0` or `v1.2.0-rc.1` starts the
+[package workflow](../.github/workflows/packages.yml). The tag supplies the NuGet
+version for all runtime projects listed under `src/` in `HypnoTech.slnx`, including
+dependencies between engine packages. The source release procedure verifies CI on the
+tagged commit before publishing the release.
 
-## Hosting decision
+The workflow checks out the tag, packs the runtime libraries, checks the package
+metadata and notices, and pushes them to the account's NuGet feed using the workflow
+token. GitHub creates new NuGet packages as private. The workflow checks the public
+package list before and after upload and restores every exact version into an empty
+cache to verify its source commit. Package archives stay on the runner until upload
+to the private registry.
 
-Publish public packages to **nuget.org**. It is the default ecosystem feed and requires
-no extra source or GitHub authentication for consumers. GitHub Packages remains an
-option for future private/internal packages, but adds unnecessary feed configuration
-for these public libraries.
+## Backfill or retry a published tag
 
-Use nuget.org Trusted Publishing from GitHub Actions. The release workflow will request
-a short-lived OIDC credential rather than storing a long-lived NuGet API key.
+Run the workflow from `main` with the existing release tag as input. For example:
 
-## Package audit
+```sh
+gh workflow run packages.yml --repo camelofcode/HypnoTech --ref main -f tag=v1.1.0
+```
 
-1. Inventory every runtime project and its public API/dependency graph.
-2. Mark examples, tests, authored frontend workspaces, and build-only projects
-   `IsPackable=false`.
-3. Decide whether the current project granularity is appropriate for consumers; retain
-   separate module/provider packages where it prevents unwanted dependencies.
-4. Assign stable package IDs and confirm each ID is available on nuget.org.
-5. Add package descriptions, tags, repository/project URLs, licence/readme metadata,
-   symbols, deterministic build metadata, and Source Link.
-6. Confirm project references become correct package dependencies and do not pull
-   unrelated CMS, Ecommerce, Media, MongoDB, or future relational providers.
+The workflow requires a published GitHub Release for the tag. A retry skips versions
+already uploaded and checks their recorded commit during the final restore. A source
+correction ships under a new release tag.
 
-## Rehearsal and verification
+## Restore packages
 
-1. Run `dotnet pack` in Release configuration into an isolated artifacts directory.
-2. Inspect every `.nupkg` and `.snupkg`, including licence, notice, README, content
-   files, dependencies, target frameworks, and symbol/source information.
-3. Restore the packages into fresh synthetic Admin and Website consumers through a
-   local folder feed.
-4. Build and run representative CMS, frontend, Media, Ecommerce, and persistence paths
-   without project references back into the repository.
-5. Publish a prerelease such as `x.y.z-rc.1` only after the local-feed consumers pass,
-   using the actual planned package version in place of `x.y.z`.
-6. Remember that nuget.org versions are immutable: an incorrect version can be
-   unlisted but not replaced.
+Add the following sources and mapping to the consuming repository's `NuGet.Config`.
+Reference the engine modules and database adapter the application uses.
 
-## Release automation
+```xml
+<configuration>
+  <packageSources>
+    <clear />
+    <add key="github" value="https://nuget.pkg.github.com/camelofcode/index.json" />
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+  </packageSources>
+  <packageSourceMapping>
+    <packageSource key="github"><package pattern="HypnoTech.*" /></packageSource>
+    <packageSource key="nuget.org"><package pattern="*" /></packageSource>
+  </packageSourceMapping>
+</configuration>
+```
 
-Add a dedicated tag-triggered workflow only after the package audit passes. It should:
+Local restores use a GitHub personal access token (classic) with `read:packages` and
+access to the packages. Supply credentials through a user-level credential store or
+the `NuGetPackageSourceCredentials_github` environment variable. For GitHub Actions,
+grant the consuming repository read access in the packages' Actions access settings
+and give the consuming job `packages: read`. The same environment variable accepts
+`Username=${{ github.actor }};Password=${{ github.token }}` in the job.
 
-- require the same source commit to have passed the normal CI gate;
-- pack once with the version derived from the release tag;
-- retain package artifacts for manual inspection;
-- use a protected GitHub `release` environment and nuget.org Trusted Publishing;
-- publish only an explicit allow-list of reviewed runtime packages;
-- fail rather than skip duplicate or unexpected package versions;
-- attach the reviewed packages to the matching GitHub Release as secondary artifacts.
-
-The repository owner must create or select a nuget.org account, enable appropriate
-account security, and register the trusted-publisher policy for the final workflow.
-
-## Consumer migration
-
-Private production sites remain pinned to `support/legacy-production` until separately
-tested against the async public API. A future migration should replace project
-references with exact package versions, run each site's own build/browser checks, and
-deploy independently. Publishing packages does not itself authorize or perform that
-migration.
+See [GitHub's NuGet registry guide](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-nuget-registry).

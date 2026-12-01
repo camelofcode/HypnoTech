@@ -51,8 +51,8 @@ contract conventions.
 
 Run the `release-engine` skill when preparing a numbered release, choosing its SemVer
 increment, updating release metadata/notes, tagging verified `main`, or publishing the
-GitHub Release. It keeps GitHub source releases separate from NuGet publication and
-production deployment.
+GitHub Release. Publishing the release triggers the private NuGet workflow. Production
+deployment is a separate operation.
 
 ## Source and generated assets
 
