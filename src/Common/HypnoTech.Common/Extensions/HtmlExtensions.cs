@@ -39,10 +39,10 @@ namespace HypnoTech.Common.Extensions
                     return src;
                 }
 
-                return baseUrl + src;
+                return CombineUrl(baseUrl, src);
             }
 
-            return baseUrl + "/img/logo.png";
+            return CombineUrl(baseUrl, "/img/logo.png");
         }
 
         public static string GetFirstParagraph(this string html)
@@ -69,5 +69,8 @@ namespace HypnoTech.Common.Extensions
             document.LoadHtml(html);
             return document.DocumentNode.InnerText;
         }
+
+        private static string CombineUrl(string baseUrl, string path) =>
+            string.IsNullOrEmpty(baseUrl) ? path : $"{baseUrl.TrimEnd('/')}/{path.TrimStart('/')}";
     }
 }

@@ -83,8 +83,7 @@ internal abstract class MongoRepositoryContractContext : IAsyncDisposable
         ProviderName = $"MongoDB {target.Name}";
         Options = Microsoft.Extensions.Options.Options.Create(new MongoOptions
         {
-            Server = target.Host,
-            Port = target.Port,
+            ConnectionString = target.ConnectionString,
             Database = $"ht_{module}_{target.Name.Replace('-', '_').Replace('.', '_')}_{Guid.NewGuid():N}"
         });
         Database = new MongoClient(Options.Value.ConnectionString).GetDatabase(Options.Value.Database);

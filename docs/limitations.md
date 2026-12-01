@@ -9,7 +9,7 @@ platform, or payment integration is complete.
   Server through the shared EF Core layer, including provider selection and host-owned
   migrations in the public example.
 - MongoDB Server 4.0.3 remains a tested production-compatibility constraint, while
-  8.0.32 is the recommended supported target and 9.0.4 is exercised as the current
+  8.0.32 is the recommended supported target and 9.0.8 is exercised as the current
   compatibility target.
 - EF Core PostgreSQL and SQL Server pass the common provider contract suite against
   real containers. MySQL and NHibernate are explicitly deferred.

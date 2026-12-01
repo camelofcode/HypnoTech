@@ -4,8 +4,10 @@ using HypnoTech.Cms.MongoDb;
 using HypnoTech.Common.Dal.Repositories;
 using HypnoTech.Ecommerce.Dal.Repositories;
 using HypnoTech.Media.Dal.Repositories;
+using HypnoTech.MongoDb;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using MongoDB.Bson.Serialization;
 using Xunit;
 
@@ -13,6 +15,35 @@ namespace HypnoTech.Cms.MongoDb.IntegrationTests;
 
 public sealed class MongoRegistrationTests
 {
+    [Fact]
+    public void Mongo_options_without_explicit_connection_string_preserve_server_and_port_fallback()
+    {
+        var options = new MongoOptions
+        {
+            Server = "legacy-mongo",
+            Port = 27018
+        };
+
+        Assert.Equal("mongodb://legacy-mongo:27018", options.ConnectionString);
+    }
+
+    [Fact]
+    public void Provider_registration_binds_explicit_authenticated_connection_string()
+    {
+        const string connectionString =
+            "mongodb://synthetic-user:synthetic-password@localhost:27017/?authSource=admin";
+        var configuration = BuildConfiguration(connectionString);
+        var services = new ServiceCollection();
+
+        services.UseMongoDbForCms(configuration);
+
+        using var provider = services.BuildServiceProvider();
+        var options = provider.GetRequiredService<IOptions<MongoOptions>>().Value;
+
+        Assert.Equal(connectionString, options.ConnectionString);
+        Assert.Equal("hypnotech_registration_tests", options.Database);
+    }
+
     [Fact]
     public void Provider_extensions_register_representative_cms_common_ecommerce_and_media_repositories()
     {
@@ -61,19 +92,25 @@ public sealed class MongoRegistrationTests
                 .ElementName);
     }
 
-    private static IConfiguration BuildConfiguration()
+    private static IConfiguration BuildConfiguration(string connectionString = null)
     {
+        var values = new Dictionary<string, string>
+        {
+            ["Mongo:UseMongo"] = "true",
+            ["Mongo:Server"] = "localhost",
+            ["Mongo:Port"] = "27017",
+            ["Mongo:Database"] = "hypnotech_registration_tests",
+            ["Media:AudioEnabled"] = "true",
+            ["Media:YouTubeVideosEnabled"] = "true",
+            ["Media:PhotoAlbumsEnabled"] = "true"
+        };
+        if (connectionString != null)
+        {
+            values["Mongo:ConnectionString"] = connectionString;
+        }
+
         return new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string>
-            {
-                ["Mongo:UseMongo"] = "true",
-                ["Mongo:Server"] = "localhost",
-                ["Mongo:Port"] = "27017",
-                ["Mongo:Database"] = "hypnotech_registration_tests",
-                ["Media:AudioEnabled"] = "true",
-                ["Media:YouTubeVideosEnabled"] = "true",
-                ["Media:PhotoAlbumsEnabled"] = "true"
-            })
+            .AddInMemoryCollection(values)
             .Build();
     }
 }
