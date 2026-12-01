@@ -1,0 +1,8 @@
+<Project>
+  <ItemGroup>
+    <None Include="$(HypnoTechSourceRoot)/THIRD_PARTY_NOTICES.md" Pack="true" PackagePath="/" />
+    <None Include="$(HypnoTechSourceRoot)/docs/licenses/*.txt" Pack="true" PackagePath="licenses/" />
+    <None Include="$(HypnoTechSourceRoot)/src/Cms/HypnoTech.Cms.Frontend/lib/*/LICENSE*" Pack="true"
+          PackagePath="licenses/" Condition="'$(MSBuildProjectName)' == 'HypnoTech.Cms'" />
+  </ItemGroup>
+</Project>
