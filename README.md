@@ -96,7 +96,7 @@ workflow-backed authoring and verification skills under [`.agents/skills/`](.age
 capture the compatibility, async, testing, external-HTTP, and validation conventions
 used while preparing the engine for release.
 
-Publishing a GitHub Release builds the runtime libraries as private NuGet packages
+Publishing a GitHub Release builds the runtime libraries as public NuGet packages
 in GitHub Packages. Each package uses the version from the release tag. See the
 [NuGet feed and release instructions](docs/nuget-packaging-plan.md).
 

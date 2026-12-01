@@ -1,4 +1,4 @@
-name: Publish private NuGet packages
+name: Publish NuGet packages
 
 on:
   release:
@@ -55,28 +55,14 @@ jobs:
         run: |
           python3 tools/pack-release.py release-source "${RELEASE_TAG#v}" "$RUNNER_TEMP/hypnotech"
 
-      - name: Publish to the private feed and verify a fresh restore
+      - name: Publish to GitHub Packages and verify a fresh restore
         env:
           GH_TOKEN: ${{ github.token }}
           NuGetPackageSourceCredentials_github: Username=${{ github.actor }};Password=${{ github.token }}
         run: |
           set -euo pipefail
-          cd "$RUNNER_TEMP/hypnotech"
-          # New NuGet packages default to private. Refuse existing public package IDs.
-          check_visibility() {
-            gh api --paginate "/users/$GITHUB_REPOSITORY_OWNER/packages?package_type=nuget&visibility=public&per_page=100" \
-              --jq '.[].name' > public-ids
-            if grep -Fxi -f package-ids public-ids; then
-              echo "A release package ID is public." >&2
-              exit 1
-            fi
-          }
-          check_visibility
-          (
-            cd probe
-            dotnet nuget push '../packages/*.nupkg' --source github --configfile NuGet.Config --api-key "$GH_TOKEN" --skip-duplicate
-            dotnet restore Probe.csproj --configfile NuGet.Config --packages "$RUNNER_TEMP/feed-restore"
-          )
-          check_visibility
+          cd "$RUNNER_TEMP/hypnotech/probe"
+          dotnet nuget push '../packages/*.nupkg' --source github --configfile NuGet.Config --api-key "$GH_TOKEN" --skip-duplicate
+          dotnet restore Probe.csproj --configfile NuGet.Config --packages "$RUNNER_TEMP/feed-restore"
           python3 "$GITHUB_WORKSPACE/tools/pack-release.py" verify-restore \
-            "$RUNNER_TEMP/feed-restore" package-ids "${RELEASE_TAG#v}" "$(git -C "$GITHUB_WORKSPACE/release-source" rev-parse HEAD)"
+            "$RUNNER_TEMP/feed-restore" ../package-ids "${RELEASE_TAG#v}" "$(git -C "$GITHUB_WORKSPACE/release-source" rev-parse HEAD)"
