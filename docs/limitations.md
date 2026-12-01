@@ -31,7 +31,8 @@ platform, or payment integration is complete.
   not production support claims.
 - Runtime frontend assets are committed and self-hosted. Node/npm are required only to
   regenerate or verify authored frontend changes.
-- Public NuGet packages are not yet available; consumers currently build from source.
+- The GitHub Packages NuGet feed requires package read access. The engine can also
+  be built from any published source tag.
 
 ## API and compatibility
 
