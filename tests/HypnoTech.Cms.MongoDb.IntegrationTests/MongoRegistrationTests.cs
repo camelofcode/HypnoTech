@@ -95,15 +95,15 @@ public sealed class MongoRegistrationTests
     private static IConfiguration BuildConfiguration(string connectionString = null)
     {
         var values = new Dictionary<string, string>
-            {
-                ["Mongo:UseMongo"] = "true",
-                ["Mongo:Server"] = "localhost",
-                ["Mongo:Port"] = "27017",
-                ["Mongo:Database"] = "hypnotech_registration_tests",
-                ["Media:AudioEnabled"] = "true",
-                ["Media:YouTubeVideosEnabled"] = "true",
-                ["Media:PhotoAlbumsEnabled"] = "true"
-            };
+        {
+            ["Mongo:UseMongo"] = "true",
+            ["Mongo:Server"] = "localhost",
+            ["Mongo:Port"] = "27017",
+            ["Mongo:Database"] = "hypnotech_registration_tests",
+            ["Media:AudioEnabled"] = "true",
+            ["Media:YouTubeVideosEnabled"] = "true",
+            ["Media:PhotoAlbumsEnabled"] = "true"
+        };
         if (connectionString != null)
         {
             values["Mongo:ConnectionString"] = connectionString;
