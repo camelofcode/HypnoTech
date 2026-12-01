@@ -51,7 +51,7 @@ contract conventions.
 
 Run the `release-engine` skill when preparing a numbered release, choosing its SemVer
 increment, updating release metadata/notes, tagging verified `main`, or publishing the
-GitHub Release. Publishing the release triggers the private NuGet workflow. Production
+GitHub Release. Publishing the release triggers the NuGet workflow. Production
 deployment is a separate operation.
 
 ## Source and generated assets

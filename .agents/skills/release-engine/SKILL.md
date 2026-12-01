@@ -1,6 +1,6 @@
 ---
 name: release-engine
-description: Prepare and publish a numbered HypnoTech GitHub release and verify its automatic private NuGet publication.
+description: Prepare and publish a numbered HypnoTech GitHub release and verify its automatic NuGet publication.
 ---
 
 # Release the HypnoTech engine
@@ -31,7 +31,7 @@ not complete merely because its implementation PR merged.
   programme plan.
 - Preserve the MongoDB baseline, private-client boundary, and Admin/Website persistence
   independence unless the release explicitly and safely changes them.
-- Publishing the GitHub Release triggers the private NuGet package workflow. Production
+- Publishing the GitHub Release triggers the NuGet package workflow. Production
   deployment, database migrations, and private client changes are separate operations.
 
 Use `verify-engine-change` for local checks. Report any skipped check accurately. Open
@@ -53,7 +53,7 @@ After the release-preparation PR is merged:
 5. Verify the remote tag target, published release URL, title, notes, and latest-release
    status. The immutable tag and GitHub Release are the authoritative publication
    record; update current documentation only when it contains stale release status.
-6. Verify the private package workflow completed its feed restore for this tag.
+6. Verify the package workflow completed its feed restore for this tag.
    The [package runbook](../../../docs/nuget-packaging-plan.md) covers retries.
 
 External mutations still require the user's authorization. If checks fail, the tag
