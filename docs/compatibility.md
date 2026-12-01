@@ -15,9 +15,9 @@ test covers the combination.
 | Node.js | 24.18.0 | Ran the root frontend freshness check |
 | npm | 11.16.0 | Lockfile install/build tool version recorded by `packageManager` |
 | MongoDB.Driver | 3.4.3 | Current package version in every MongoDB implementation |
-| MongoDB Server | 4.0.3 | Current live-site version; repository contracts pass against the exact container image |
+| Historical MongoDB baseline | 4.0.3 | Repository contracts pass against the original production container version |
 | Supported MongoDB target | 8.0.32 | Same repository contracts pass against the pinned supported release |
-| Current MongoDB target | 9.0.8 | Same authenticated repository contracts pass against the pinned current major release |
+| Current MongoDB target | 9.0.8 | Verified production version on 1 December 2026. Authenticated repository contracts pass against the pinned image |
 | EF Core / Relational / SQL Server provider | 10.0.14 | Release build and inherited relational contracts |
 | Npgsql EF provider / Npgsql | 10.0.3 | PostgreSQL contracts against `postgres:18.1-alpine` |
 | SQL Server | 2022 CU22 GDR1 | SQL Server contracts against the exact Microsoft container tag |
@@ -26,8 +26,8 @@ test covers the combination.
 The complete captured fingerprints are in
 [`docs/baselines/production-2026-11-06.md`](baselines/production-2026-11-06.md).
 
-The relational targets are v1.1 release evidence, not claims about the unchanged
-legacy production sites. PostgreSQL and SQL Server run the same CMS, Common, Ecommerce,
+The relational targets are verified by the v1.1 release tests.
+PostgreSQL and SQL Server run the same CMS, Common, Ecommerce,
 Media, and migrate-before-seed assertions. The SQL Server adapter directly pins the
 patched `System.Security.Cryptography.Pkcs` 9.0.22 servicing release because the
 current SQL client dependency floor otherwise resolves the vulnerable 9.0.11 release.
@@ -47,11 +47,10 @@ verification.
 
 ## MongoDB compatibility rule
 
-MongoDB server and driver versions are independent. The only production combination
-currently claimed is MongoDB.Driver 3.4.3 against MongoDB Server 4.0.3. Do not raise the
-driver version or server compatibility floor on the support branch. Public development
-now exercises 4.0.3 through Testcontainers, but must still define a separate,
-reversible migration plan before changing this pair.
+The production sites moved to the 1.1 engine line and MongoDB 9.0.8 in November
+2026. MongoDB.Driver 3.4.3 also supports the historical 4.0.3 baseline. Changes
+to the support branch's driver or server compatibility floor require a separate,
+reversible migration plan.
 
 MongoDB 4.0.3 is an old production constraint, not a recommendation for new
 deployments. The additional `mongo:8.0.32-noble` target is supported through October
@@ -85,8 +84,8 @@ The Phase 6 CMS, Common-backed admin, Ecommerce, Media, Frontend, and public-exa
 request paths use native async MongoDB, file, stream, SMTP, response, and HTTP APIs and
 propagate the request cancellation token. Public repository and I/O-bound service
 contracts on `main` are async-only; their duplicate synchronous members and concrete
-implementations were removed before the first public release. The unchanged production
-sites remain pinned to `support/legacy-production`, which preserves the historic API.
+implementations were removed before the first public release. The
+`support/legacy-production` branch preserves the earlier synchronous API.
 Kestrel and IIS synchronous I/O are not enabled.
 
 PayPal v1 is the narrow documented exception. Its 2018 SDK exposes only a task-returning

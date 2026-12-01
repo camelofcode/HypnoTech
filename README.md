@@ -20,11 +20,12 @@ The engine currently provides:
 
 ## Status
 
-Version 1.1 is the current stable public and portfolio release. The engine has an
+Version 1.1.1 is the current stable release. The engine has an
 original runnable example, native async request and persistence paths, layered
 unit/integration/architecture coverage, and a focused Chromium/Firefox/WebKit browser
-suite. Existing production consumers remain pinned to the preserved legacy branch,
-and MongoDB Server 4.0.3 compatibility remains a required CI gate.
+suite. The 1.1.1 patch fixes relative image URLs and supports authenticated MongoDB
+connection strings for repositories and logging. MongoDB Server 4.0.3 compatibility
+remains a required CI gate.
 
 Version 1.1 adds shared EF Core 10 implementations plus thin PostgreSQL and SQL Server
 adapters. Both real databases pass the inherited CMS, Common, Ecommerce, Media, and
@@ -40,7 +41,7 @@ migrations, and provider packaging, and
 [docs/limitations.md](docs/limitations.md) for intentionally unsupported or deferred
 areas. The automated gates are described in [docs/ci.md](docs/ci.md) and
 [docs/code-quality.md](docs/code-quality.md).
-Release details are in [docs/releases/v1.1.0.md](docs/releases/v1.1.0.md).
+Release details are in [docs/releases/v1.1.1.md](docs/releases/v1.1.1.md).
 The completed public-readiness programme is retained in the
 [documentation archive](docs/archive/public-readiness-plan.md).
 
@@ -84,7 +85,7 @@ npm run check:frontend
 ```
 
 The unit, architecture, MongoDB, PostgreSQL, and SQL Server suites are under `tests/`. The
-MongoDB suite runs the same repository contracts against production MongoDB 4.0.3 and
+MongoDB suite runs the same repository contracts against the historical 4.0.3 baseline and
 pinned MongoDB 8.0 and 9.0 releases. Podman setup, focused commands, and coverage
 instructions are in [`tests/README.md`](tests/README.md). The runnable original
 [`Lantern House example`](examples/README.md) demonstrates the CMS, Media, Ecommerce,

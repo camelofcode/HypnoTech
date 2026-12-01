@@ -20,13 +20,13 @@ production consumers. Additional payment-provider work in
 - Preserve MongoDB collection names and BSON member names unless a tested data migration
   and rollback plan is part of the change.
 - Treat engine commit `95c9f6a`, MongoDB.Driver 3.4.3, and MongoDB Server 4.0.3 as the
-  production compatibility baseline.
+  historical production compatibility baseline.
 - Add characterisation tests before changing dynamic CMS mapping, controller, form,
   route, registry, repository, search, paging, child-population, or ordering behaviour.
 - Use native async provider APIs for I/O; do not introduce `Task.Run`, `.Result`,
   `.Wait()`, or `GetAwaiter().GetResult()` into request paths.
-- Keep public repository and I/O-bound service contracts async-only. The production
-  sites consume the preserved support branch, not public `main`.
+- Keep public repository and I/O-bound service contracts async-only. The preserved
+  support branch records the historical synchronous API.
 - Keep required browser assets self-hosted and versions pinned.
 
 Run the `cms-compatibility-review` skill before implementing a change that affects the
