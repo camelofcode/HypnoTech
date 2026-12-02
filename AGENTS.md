@@ -19,8 +19,8 @@ production consumers. Additional payment-provider work in
   paths, and DI extension semantics unless a reviewed breaking change is authorised.
 - Preserve MongoDB collection names and BSON member names unless a tested data migration
   and rollback plan is part of the change.
-- Treat engine commit `95c9f6a`, MongoDB.Driver 3.4.3, and MongoDB Server 4.0.3 as the
-  historical production compatibility baseline.
+- Run MongoDB repository contracts against both server versions listed in
+  [the compatibility matrix](docs/compatibility.md).
 - Add characterisation tests before changing dynamic CMS mapping, controller, form,
   route, registry, repository, search, paging, child-population, or ordering behaviour.
 - Use native async provider APIs for I/O; do not introduce `Task.Run`, `.Result`,

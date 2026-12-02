@@ -67,7 +67,7 @@ making CPU-only work artificially asynchronous.
 
 1. Add focused tests for async success and cancellation at the narrowest useful layer.
 2. Extend the blocking-wait architecture scope when adding a new request-path area.
-3. Run affected unit and repository contracts, including MongoDB 4.0.3 when persistence
-   changes, then the relevant example integration or Playwright journey.
+3. Run affected unit tests. For persistence changes, run repository contracts on both
+   supported MongoDB versions, then the relevant example integration or Playwright journey.
 4. Run `verify-engine-change` and record the change, checks, skips, and remaining work
    in the current task or its explicitly active plan.

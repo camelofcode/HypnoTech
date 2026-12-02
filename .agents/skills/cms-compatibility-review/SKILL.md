@@ -39,7 +39,8 @@ Explicitly review:
 - search escaping/case rules, sort defaults, stable paging, counts, child population,
   ordered moves, and multi-document atomicity;
 - static asset paths and source/generated ownership when UI behaviour changes;
-- compatibility with MongoDB.Driver 3.4.3 and MongoDB Server 4.0.3.
+- compatibility with MongoDB.Driver 3.4.3 on both server versions in
+  `docs/compatibility.md`.
 
 Never infer that a renamed C# member safely renames stored BSON. Never copy private-site
 fixtures to make a test pass; create minimal synthetic models and documents.

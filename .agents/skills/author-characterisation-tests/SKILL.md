@@ -82,9 +82,8 @@ a focused test or issue/plan note first; fix it only in a separately reviewed ch
 
 ## Exercise MongoDB compatibility
 
-- Always run repository contracts against the exact production baseline
-  `mongo:4.0.3`, one pinned supported MongoDB release, and the pinned current major
-  release.
+- Run repository contracts against both MongoDB images pinned in
+  `MongoCompatibilityFixture`.
 - Keep MongoDB.Driver at the repository baseline unless dependency work is explicitly
   in scope.
 - Assert collection and BSON element names, IDs, missing/legacy fields, search escaping

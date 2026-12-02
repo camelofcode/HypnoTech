@@ -112,7 +112,7 @@ jobs:
         uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           global-json-file: global.json
-      - name: Test MongoDB 4.0, 8.0, and 9.0 contracts
+      - name: Test MongoDB 8.0 and 9.0 contracts
         run: dotnet test tests/HypnoTech.Cms.MongoDb.IntegrationTests -c Release
 
   relational-integration:

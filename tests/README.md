@@ -16,10 +16,9 @@ dotnet test tests/HypnoTech.ArchitectureTests -c Release
 
 ## MongoDB integration suite
 
-The Testcontainers fixture starts `mongo:4.0.3` (the production compatibility
-baseline), `mongo:8.0.32-noble` (a pinned supported release), and `mongo:9.0.8-resolute` (the
-current major release). The tests create unique databases and delete the containers
-and databases they create.
+The Testcontainers fixture starts `mongo:8.0.32-noble` and `mongo:9.0.8-resolute`
+with authentication enabled. The same repository and BSON contracts run on each
+server. The tests create unique databases and dispose of both containers.
 
 With Docker, run:
 
