@@ -177,8 +177,7 @@ code.
 
 ## Compatibility boundaries
 
-The historical production baseline used engine commit `95c9f6a`, MongoDB.Driver
-3.4.3, and MongoDB Server 4.0.3. The following contracts apply across the 1.1 line.
+The following contracts apply across the 1.1 line.
 
 - persisted BSON names and collection names are contracts;
 - public namespaces, assemblies, routes, and static asset paths remain stable;

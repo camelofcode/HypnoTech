@@ -29,8 +29,8 @@ not complete merely because its implementation PR merged.
 - Reconcile README status and compatibility/limitations documentation. Remove stale
   “in progress” claims from current documentation; do not append work to an archived
   programme plan.
-- Preserve the MongoDB baseline, private-client boundary, and Admin/Website persistence
-  independence unless the release explicitly and safely changes them.
+- Preserve the supported MongoDB targets, private-client boundary, and Admin/Website
+  persistence independence unless the release explicitly and safely changes them.
 - Publishing the GitHub Release triggers the NuGet package workflow. Production
   deployment, database migrations, and private client changes are separate operations.
 

@@ -46,8 +46,8 @@ single-maintainer repository from producing routine bot churn while still surfac
 known vulnerabilities promptly.
 
 Security updates are never auto-merged. They must pass the same required CI checks as
-authored changes, retain pinned frontend output, and preserve the MongoDB 4.0.3
-production contract unless a separately reviewed migration changes that baseline.
+authored changes, retain pinned frontend output, and pass the repository contracts
+on both supported MongoDB versions.
 
 The npm 11 install-script allowlist is fail-closed. The only current dependency with an
 install script, `@parcel/watcher`, is explicitly denied because HypnoTech does not need

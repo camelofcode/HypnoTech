@@ -29,8 +29,8 @@ Use the smallest relevant checks during iteration, then the required aggregate c
   `npm run build:frontend`, review the generated diff, and re-run the check.
 - npm dependency changes: use `npm ci`, never a floating install, before the frontend
   check.
-- MongoDB behaviour: run the focused unit/contract tests and the production-baseline
-  MongoDB 4.0.3 integration target when those suites exist.
+- MongoDB behaviour: run the focused unit tests and the MongoDB integration suite
+  against both supported server versions.
 - Runnable web/example behaviour: run the relevant integration and Playwright journey
   when those suites exist.
 - Physical project moves: verify project references and build the solution; use only

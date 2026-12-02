@@ -15,8 +15,8 @@ The frontend, build, container-free, and relational jobs use the standard
 - `Release build` restores and builds the complete solution in Release configuration.
 - `Unit and architecture tests` runs the container-free suites and retains Cobertura
   coverage for seven days.
-- `MongoDB compatibility` runs the repository contracts against the pinned production
-  4.0.3, supported 8.0.32, and current 9.0.8 images.
+- `MongoDB compatibility` runs the repository contracts against authenticated
+  MongoDB 8.0.32 and 9.0.8 containers.
 - `EF Core relational compatibility` runs the same provider-neutral contracts plus
   migrate-before-seed lifecycle checks against PostgreSQL 18.1 and SQL Server 2022
   CU22 GDR1.

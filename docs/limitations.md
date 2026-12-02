@@ -8,13 +8,10 @@ platform, or payment integration is complete.
 - MongoDB remains the production-proven provider. Version 1.1 adds PostgreSQL and SQL
   Server through the shared EF Core layer, including provider selection and host-owned
   migrations in the public example.
-- MongoDB Server 4.0.3 remains a tested production-compatibility constraint, while
-  8.0.32 is the recommended supported target and 9.0.8 is exercised as the current
-  compatibility target.
+- MongoDB support covers the two server versions in the
+  [compatibility matrix](compatibility.md#mongodb-compatibility-rule).
 - EF Core PostgreSQL and SQL Server pass the common provider contract suite against
   real containers. MySQL and NHibernate are explicitly deferred.
-- Production database migration is operational work outside the engine release; see
-  the [MongoDB migration plan](operations/mongodb-production-migration.md).
 
 ## Ecommerce
 

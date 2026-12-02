@@ -66,7 +66,7 @@ The programme has two intended releases:
 - Publishing private client content, branding, seed data, templates, or imagery.
 - Migrating the production MongoDB deployment as part of v1.0. A deferred, non-
   executable runbook is recorded in
-  [`docs/operations/mongodb-production-migration.md`](../operations/mongodb-production-migration.md).
+  [the original migration plan](https://github.com/camelofcode/HypnoTech/blob/v1.1.1/docs/operations/mongodb-production-migration.md).
 - PayPal v2, Stripe, or other work described in `ecommerce-payments-plan.md`.
 - Exhaustive test coverage.
 - Windows as a required CI or production platform.
@@ -163,7 +163,7 @@ These remain proposals until marked **Accepted** in the decision log.
 
 ### Deferred operational plans
 
-- [Future production MongoDB migration](../operations/mongodb-production-migration.md)
+- [Future production MongoDB migration](https://github.com/camelofcode/HypnoTech/blob/v1.1.1/docs/operations/mongodb-production-migration.md)
   — prefer a rehearsed blue/green logical BSON migration to a pinned Podman container;
   retain successive in-place major upgrades as the fallback. No production work is
   authorised by this plan.

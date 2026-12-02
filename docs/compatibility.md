@@ -15,9 +15,8 @@ test covers the combination.
 | Node.js | 24.18.0 | Ran the root frontend freshness check |
 | npm | 11.16.0 | Lockfile install/build tool version recorded by `packageManager` |
 | MongoDB.Driver | 3.4.3 | Current package version in every MongoDB implementation |
-| Historical MongoDB baseline | 4.0.3 | Repository contracts pass against the original production container version |
-| Supported MongoDB target | 8.0.32 | Same repository contracts pass against the pinned supported release |
-| Current MongoDB target | 9.0.8 | Verified production version on 1 December 2026. Authenticated repository contracts pass against the pinned image |
+| MongoDB Server 8.0 | 8.0.32 | Authenticated repository contracts pass against the pinned image |
+| MongoDB Server 9.0 | 9.0.8 | Same contracts pass on the version verified in production on 1 December 2026 |
 | EF Core / Relational / SQL Server provider | 10.0.14 | Release build and inherited relational contracts |
 | Npgsql EF provider / Npgsql | 10.0.3 | PostgreSQL contracts against `postgres:18.1-alpine` |
 | SQL Server | 2022 CU22 GDR1 | SQL Server contracts against the exact Microsoft container tag |
@@ -47,17 +46,9 @@ verification.
 
 ## MongoDB compatibility rule
 
-The production sites moved to the 1.1 engine line and MongoDB 9.0.8 in November
-2026. MongoDB.Driver 3.4.3 also supports the historical 4.0.3 baseline. Changes
-to the support branch's driver or server compatibility floor require a separate,
-reversible migration plan.
-
-MongoDB 4.0.3 is an old production constraint, not a recommendation for new
-deployments. The additional `mongo:8.0.32-noble` target is supported through October
-2029, while `mongo:9.0.8-resolute` exercises the current major release. All three
-contract targets require authentication. Neither newer target replaces the
-production-baseline test. These contracts verify the engine operations they cover;
-they do not claim support for every MongoDB 9.0 feature.
+On `main`, HypnoTech supports MongoDB 8.0.32 and 9.0.8. CI runs the same authenticated
+repository and BSON contracts on `mongo:8.0.32-noble` and `mongo:9.0.8-resolute`,
+including reads of existing documents. The production sites use MongoDB 9.0.8.
 
 Applications may set `Mongo:ConnectionString` (or the environment variable
 `Mongo__ConnectionString`) to an authenticated MongoDB URI. When it is absent, the
@@ -72,11 +63,9 @@ workflow also builds and runs the container-free suites on standard
 Windows and Intel macOS runners as informative, non-blocking portability checks. Those
 jobs are visibility, not support claims; only the required Linux jobs gate releases.
 
-GitHub's current Ubuntu 24.04 runner uses Linux kernel 7.0. The pinned MongoDB 4.0.3,
-8.0.32, and 9.0.8 compatibility containers include releases that reject Linux kernel
-6.19 and newer, so container-backed CI is pinned to the standard Ubuntu 22.04 runner.
-The required Release build and container-free suites remain on Ubuntu 24.04; this is a
-host-kernel compatibility constraint, not a paid or custom runner.
+MongoDB-backed CI jobs run on the standard Ubuntu 22.04 runner. The required Release
+build and container-free suites run on Ubuntu 24.04. See [CI](ci.md) for the runner
+configuration.
 
 ## Async API boundary
 

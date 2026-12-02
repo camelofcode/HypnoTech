@@ -27,9 +27,8 @@ structural work, examples, and public-release work belong on `main` via feature 
 | MongoDB Server | 4.0.3 |
 | MongoDB .NET/C# driver | 3.4.3 |
 
-The server and driver pair above is the compatibility baseline. Do not advance the
-driver or raise the MongoDB server compatibility floor on the support branch without a
-separate migration decision and an integration test against MongoDB 4.0.3.
+These versions record the deployment at capture. The
+[compatibility matrix](../compatibility.md) lists the supported server versions on `main`.
 
 ## Captured development toolchain
 
