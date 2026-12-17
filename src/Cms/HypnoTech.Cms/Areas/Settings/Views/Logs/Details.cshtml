@@ -1,0 +1,21 @@
+@using System.Globalization
+@model HypnoTech.Common.Models.Settings.SerilogEntry
+
+@{
+    ViewBag.Title = "Logs";
+    Layout = "_SettingsLayout";
+}
+
+<div class="container">
+    <h1 class="mb-5">
+        <a href="/Settings/Logs" class="btn btn-dark rounded-circle mt-n2"><i class="fa fa-arrow-left"></i><span class="sr-only">Back</span></a>
+        @Model.DateTime.ToString(new CultureInfo("en-GB")) - @Model.Properties.SiteName -  <span class="@Model.DetailsClass">@Model.Level</span>
+    </h1>
+    <h3 class="mb-5 @Model.DetailsClass">@Model.MessageDisplay</h3>
+    <p>@Model.Properties.Path</p>
+    @if (Model.HasException)
+    {
+        <strong class="break-word text-monospace">@Model.Exception</strong>
+    }
+
+</div>
