@@ -48,7 +48,8 @@ verification.
 
 On `main`, HypnoTech supports MongoDB 8.0.32 and 9.0.8. CI runs the same authenticated
 repository and BSON contracts on `mongo:8.0.32-noble` and `mongo:9.0.8-resolute`,
-including reads of existing documents. The production sites use MongoDB 9.0.8.
+including reads of existing documents. These pins describe the test matrix.
+Production deployments may run newer patch versions.
 
 Applications may set `Mongo:ConnectionString` (or the environment variable
 `Mongo__ConnectionString`) to an authenticated MongoDB URI. When it is absent, the

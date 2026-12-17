@@ -1,0 +1,58 @@
+@using System.Globalization
+@model HypnoTech.Cms.Areas.Settings.ViewModels.LoggingViewModel
+
+@{
+    ViewBag.Title = "Logs";
+    Layout = "_SettingsLayout";
+}
+<div class="container">
+    <h1 class="mb-5">Logs</h1>
+    @if (!Model.Items.Any())
+    {
+        <div class="alert alert-info">There are no Logs at the moment</div>
+    }
+    else
+    {
+        <table class="table table-striped">
+            <tr>
+                <th>
+                    Date
+                </th>
+                <th>
+                    Type
+                </th>
+                <th>
+                    Site
+                </th>
+                <th>
+                    Message
+                </th>
+                <th class="text-right">Actions</th>
+            </tr>
+            @foreach (var log in Model.Items)
+            {
+                <tr class="@log.TableClass">
+                    <td>@log.DateTime.ToString(new CultureInfo("en-GB"))</td>
+                    <td>
+                        <strong>@log.Level</strong>
+                    </td>
+                    <td>
+                        @log.Properties.SiteName
+                    </td>
+                    <td>
+                        @log.MessageDisplay
+                    </td>
+                    <td class="text-right">
+                        <a href="/Settings/Logs/Details/@log.Id" class="btn btn-sm btn-dark"><i class="fa fa-eye"></i><span class="sr-only">View</span></a>
+                    </td>
+                </tr>
+            }
+        </table>
+
+    }
+
+</div>
+@if (Model.Items.Any())
+{
+    @Html.DisplayFor(model => model.Pager)
+}

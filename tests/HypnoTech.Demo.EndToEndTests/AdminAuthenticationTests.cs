@@ -30,6 +30,16 @@ public sealed class AdminAuthenticationTests : DemoPageTest
 
                 await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Welcome admin" }))
                     .ToBeVisibleAsync();
+
+                await page.GotoAsync($"{Fixture.AdminUrl}/Settings/Backup");
+                await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Backup", Exact = true }))
+                    .ToBeVisibleAsync();
+                await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Download Site Data" }))
+                    .ToBeVisibleAsync();
+
+                await page.GotoAsync($"{Fixture.AdminUrl}/Settings/Logs");
+                await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Logs", Exact = true }))
+                    .ToBeVisibleAsync();
                 await page.GetByRole(AriaRole.Link, new() { Name = "Logout" }).ClickAsync();
 
                 await Assertions.Expect(page).ToHaveURLAsync($"{Fixture.AdminUrl}/Home/Login");
