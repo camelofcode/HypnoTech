@@ -20,11 +20,11 @@ The engine currently provides:
 
 ## Status
 
-Version 1.1.1 is the current stable release. The engine has an
+Version 1.1.2 is the current stable release. The engine has an
 original runnable example, native async request and persistence paths, layered
 unit/integration/architecture coverage, and a focused Chromium/Firefox/WebKit browser
-suite. The 1.1.1 patch fixes relative image URLs and supports authenticated MongoDB
-connection strings for repositories and logging.
+suite. The 1.1.2 patch restores the Backup, Logs and log details screens in
+the CMS admin package.
 
 Version 1.1 adds shared EF Core 10 implementations plus thin PostgreSQL and SQL Server
 adapters. Both real databases pass the inherited CMS, Common, Ecommerce, Media, and
@@ -40,7 +40,7 @@ migrations, and provider packaging, and
 [docs/limitations.md](docs/limitations.md) for intentionally unsupported or deferred
 areas. The automated gates are described in [docs/ci.md](docs/ci.md) and
 [docs/code-quality.md](docs/code-quality.md).
-Release details are in [docs/releases/v1.1.1.md](docs/releases/v1.1.1.md).
+Release details are in [docs/releases/v1.1.2.md](docs/releases/v1.1.2.md).
 The completed public-readiness programme is retained in the
 [documentation archive](docs/archive/public-readiness-plan.md).
 

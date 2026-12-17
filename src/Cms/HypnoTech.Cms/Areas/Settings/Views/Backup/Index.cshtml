@@ -1,0 +1,111 @@
+@using HypnoTech.Cms
+@using HypnoTech.Common.Models
+@model object
+
+@{
+    ViewBag.Title = "Backup";
+    Layout = "_SettingsLayout";
+}
+<div class="container">
+    <h1 class="mb-5">Backup</h1>
+    <h3>Site Data</h3>
+    <ul class="row list-unstyled">
+        @foreach (var registration in ModelRegistry.Registrations)
+        {
+            <li class="col-lg-3 col-md-4 col-sm-6 border bg-light">
+                <div class="d-flex justify-content-between py-2">
+                    <label>@registration.DisplayName</label>
+                    <label class="switch">
+                        <input type="checkbox" name="BackupCheckbox" value="@registration.DataName">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </li>
+        }
+        <li class="col-lg-3 col-md-4 col-sm-6 ml-auto">
+            <div class="d-flex justify-content-between py-2">
+                <label>Include all categories</label>
+                <label class="switch">
+                    <input type="checkbox" name="AllCheckbox" value="">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </li>
+    </ul>
+    <div class="d-flex justify-content-center">
+        <button type="button" class="btn btn-lg btn-dark m-2" id="download-data-btn"><i class="fa fa-download"></i> Download Site Data</button>
+    </div>
+
+    <h3>Site Files</h3>
+    <ul class="row list-unstyled">
+        @foreach (var registration in FileUploadFolderCache.Mappings)
+        {
+            <li class="col-lg-3 col-md-4 col-sm-6 border bg-light">
+                <div class="d-flex justify-content-between py-2">
+                    <label>@registration.ModelDisplayName</label>
+                    <label class="switch">
+                        <input type="checkbox" name="FileBackupCheckbox" value="@registration.Folder">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </li>
+        }
+        <li class="col-lg-3 col-md-4 col-sm-6 ml-auto">
+            <div class="d-flex justify-content-between py-2">
+                <label>Include all categories</label>
+                <label class="switch">
+                    <input type="checkbox" name="FileAllCheckbox" value="">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </li>
+
+    </ul>
+    <div class="d-flex justify-content-center">
+        <button type="button" class="btn btn-lg btn-dark m-2" id="download-files-btn"><i class="fa fa-download"></i> Download Site Files</button>
+    </div>
+</div>
+
+@section Scripts{
+    <script type="text/javascript">
+        document.querySelector("input[name=AllCheckbox]").addEventListener("change", function () {
+            var isChecked = this.checked;
+            var checkboxes = document.querySelectorAll('input[name=BackupCheckbox]');
+            checkboxes.forEach(function (c) {
+                c.checked = isChecked;
+            });
+        });
+
+        document.getElementById("download-data-btn").addEventListener("click", function () {
+            var checkedBoxes = document.querySelectorAll('input[name=BackupCheckbox]:checked');
+            if (checkedBoxes) {
+                var includedTypes = "";
+                for (var i = 0; i < checkedBoxes.length; i++) {
+                    includedTypes += "includedTypes=" + checkedBoxes[i].value + "&";
+                }
+
+                window.location = "/Settings/Backup/Data?" + includedTypes.slice(0, includedTypes.length - 1);
+            }
+        });
+
+        document.querySelector("input[name=FileAllCheckbox]").addEventListener("change", function () {
+            var isChecked = this.checked;
+            var checkboxes = document.querySelectorAll('input[name=FileBackupCheckbox]');
+            checkboxes.forEach(function (c) {
+                c.checked = isChecked;
+            });
+        });
+
+        document.getElementById("download-files-btn").addEventListener("click", function () {
+            var checkedBoxes = document.querySelectorAll('input[name=FileBackupCheckbox]:checked');
+            if (checkedBoxes) {
+                var includedTypes = "";
+                for (var i = 0; i < checkedBoxes.length; i++) {
+                    includedTypes += "includedTypes=" + checkedBoxes[i].value + "&";
+                }
+
+                window.location = "/Settings/Backup/Files?" + includedTypes.slice(0, includedTypes.length - 1);
+            }
+        });
+    </script>
+}

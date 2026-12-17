@@ -483,3 +483,12 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# These settings screens are Razor source, even though the folder names
+# match the general backup and log exclusions above.
+!/src/Cms/HypnoTech.Cms/Areas/Settings/Views/Backup/
+!/src/Cms/HypnoTech.Cms/Areas/Settings/Views/Logs/
+/src/Cms/HypnoTech.Cms/Areas/Settings/Views/Backup/*
+/src/Cms/HypnoTech.Cms/Areas/Settings/Views/Logs/*
+!/src/Cms/HypnoTech.Cms/Areas/Settings/Views/Backup/*.cshtml
+!/src/Cms/HypnoTech.Cms/Areas/Settings/Views/Logs/*.cshtml
