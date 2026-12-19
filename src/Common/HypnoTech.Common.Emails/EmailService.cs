@@ -55,8 +55,9 @@ namespace HypnoTech.Common.Emails
                 return;
             }
 
-            using SmtpClient client = new SmtpClient(config.SmtpServer)
+            using SmtpClient client = new SmtpClient(config.SmtpServer, config.SmtpPort)
             {
+                EnableSsl = config.UseStartTls,
                 Credentials = new NetworkCredential(config.MailboxUser, config.MailboxPassword)
             };
             using MailMessage message = new MailMessage(config.Sender, to)

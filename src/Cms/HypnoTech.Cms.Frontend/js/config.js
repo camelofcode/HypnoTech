@@ -8,6 +8,8 @@ function ConfigViewModel(data, ecommerceEnabled) {
                 email: {
                     enableEmails: self.email_enableEmails(),
                     smtpServer: self.email_smtpServer(),
+                    smtpPort: self.editing_email_smtpPort() ? self.original_email_smtpPort : self.email_smtpPort(),
+                    useStartTls: self.email_useStartTls(),
                     mailboxUser: self.email_mailboxUser(),
                     mailboxPassword: self.email_mailboxPassword(),
                     sender: self.email_sender(),
@@ -38,7 +40,7 @@ function ConfigViewModel(data, ecommerceEnabled) {
         });
     }
 
-    function createTextField(field, displayName, value) {
+    function createTextField(field, displayName, value, validate) {
         self[field] = ko.observable(value);
 
         self["editing_" + field] = ko.observable(false);
@@ -55,6 +57,10 @@ function ConfigViewModel(data, ecommerceEnabled) {
         };
 
         self["save_" + field] = function () {
+            if (validate && !validate(self[field]())) {
+                return;
+            }
+
             if (self[field]().trim() === "") {
                 
                 self[field](self["original_" + field]);
@@ -89,6 +95,18 @@ function ConfigViewModel(data, ecommerceEnabled) {
         console.log("No email config exists in data store!");
     } else {
         createTextField("email_smtpServer", "Email SMTP Server", data.email.smtpServer);
+        createTextField("email_smtpPort", "SMTP Port", String(data.email.smtpPort), function (port) {
+            if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
+                messages.danger("Enter an SMTP port between 1 and 65535.");
+                return false;
+            }
+            return true;
+        });
+        self.email_useStartTls = ko.observable(data.email.useStartTls);
+        self.email_useStartTls.subscribe(function () {
+            save("STARTTLS");
+        });
+
         createTextField("email_mailboxUser", "Email Mailbox User", data.email.mailboxUser);
         createTextField("email_mailboxPassword", "Email Mailbox Password", data.email.mailboxPassword);
         createTextField("email_sender", "Email Sender", data.email.sender);

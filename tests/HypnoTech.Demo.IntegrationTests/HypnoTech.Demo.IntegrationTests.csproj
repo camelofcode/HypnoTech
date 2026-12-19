@@ -19,6 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Include="EmailTemplates/SmtpTest.hbs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../examples/HypnoTech.Demo.Admin/SeedData/**/*.json"
              Link="SeedData/%(RecursiveDir)%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" />

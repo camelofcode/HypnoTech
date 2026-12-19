@@ -57,6 +57,28 @@ historic `Mongo:Server` plus `Mongo:Port` configuration remains the connection-s
 source for compatibility. The repository implementations and MongoDB Serilog sink use
 the same resolution rule.
 
+## SMTP settings
+
+From 1.1.3, each site can set **SMTP Port** and **Use STARTTLS** under
+**Settings → Configuration → Email**. The port must be between 1 and 65535.
+Existing configurations keep port 25 with STARTTLS off. When enabled, the
+client requires STARTTLS before authentication and fails if the relay cannot
+upgrade the connection. Port 587 is common for this mode. Implicit TLS
+(typically port 465) is unsupported.
+
+Upgrade all hosts sharing a configuration before changing the settings.
+
+- MongoDB keeps the original `config.email` fields and omits `smtpPort` and
+  `useStartTls` at their defaults. No migration is needed. Before rolling back,
+  disable sending and reset both fields to their defaults using the new CMS
+  so older readers can read the document.
+- EF Core hosts need a migration for the optional owned email settings.
+  Add `Email_SmtpPort` and `Email_UseStartTls`, then set them to 25 and false
+  where `Email_EnableEmails` is non-null. Rows without an email configuration
+  stay unchanged. The demo Admin includes migrations for both providers.
+  Disable delivery before reverting a host that requires STARTTLS. The down
+  migrations remove the two columns.
+
 ## Platform policy
 
 Linux is the required development/CI and supported production platform. The CI
@@ -99,8 +121,8 @@ against both relational providers. The Playwright for .NET suite runs the real a
 and public hosts with a unique database and upload store, fresh browser contexts, and
 headless Chromium, Firefox, and WebKit. Both hosts use test-only ephemeral HTTPS so
 their secure authentication and antiforgery cookies are exercised consistently rather
-than relaxed for automation. The five journeys cover authentication and authorization,
-dynamic CMS validation/CRUD/search/ordering/duplication, a real image upload reaching
+than relaxed for automation. The journeys cover authentication and authorization,
+SMTP settings, dynamic CMS validation/CRUD/search/ordering/duplication, a real image upload reaching
 the public website, representative Media, server-calculated basket and postage totals,
 the fail-closed checkout boundary, and a 390 px mobile navigation smoke test. Failures
 retain a trace, screenshot, browser errors, and both application logs. Ubuntu is the
