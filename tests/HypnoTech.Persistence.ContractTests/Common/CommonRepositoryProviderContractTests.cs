@@ -231,13 +231,14 @@ public abstract class CommonRepositoryProviderContractTests
             var config = await context.ConfigAdminRepository.GetConfigAsync(
                 TestContext.Current.CancellationToken);
             config.MainSite.Url = "https://after.example.test";
+            config.Email = new EmailConfig { SmtpPort = 587, UseStartTls = true };
             await context.ConfigAdminRepository.SetConfigAsync(
                 config,
                 TestContext.Current.CancellationToken);
-            Assert.Equal(
-                "https://after.example.test",
-                (await context.ConfigAdminRepository.GetConfigAsync(
-                    TestContext.Current.CancellationToken)).MainSite.Url);
+            var saved = await context.ConfigAdminRepository.GetConfigAsync(TestContext.Current.CancellationToken);
+            Assert.Equal("https://after.example.test", saved.MainSite.Url);
+            Assert.Equal(587, saved.Email.SmtpPort);
+            Assert.True(saved.Email.UseStartTls);
 
             Assert.Equal(
                 ["United Kingdom", "United States"],

@@ -495,8 +495,14 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
                             b1.Property<string>("Sender")
                                 .HasColumnType("text");
 
+                            b1.Property<int>("SmtpPort")
+                                .HasColumnType("integer");
+
                             b1.Property<string>("SmtpServer")
                                 .HasColumnType("text");
+
+                            b1.Property<bool>("UseStartTls")
+                                .HasColumnType("boolean");
 
                             b1.HasKey("ConfigPersistenceId");
 

@@ -94,6 +94,8 @@ namespace HypnoTech.Common.Dal.MongoDb
             {
                 cm.MapMember(c => c.EnableEmails).SetElementName("enabled").SetSerializer(new BooleanSerializer(BsonType.Boolean));
                 cm.MapMember(c => c.SmtpServer).SetElementName("smtpServer");
+                cm.MapMember(c => c.SmtpPort).SetElementName("smtpPort").SetDefaultValue(25).SetIgnoreIfDefault(true);
+                cm.MapMember(c => c.UseStartTls).SetElementName("useStartTls").SetIgnoreIfDefault(true);
                 cm.MapMember(c => c.MailboxUser).SetElementName("mailboxUser");
                 cm.MapMember(c => c.MailboxPassword).SetElementName("mailboxPassword");
                 cm.MapMember(c => c.Sender).SetElementName("sender");
