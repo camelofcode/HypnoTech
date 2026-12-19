@@ -22,7 +22,7 @@ The frontend, build, container-free, and relational jobs use the standard
   CU22 GDR1.
 - `Example integration` starts MongoDB 8.0.32 and tests the real Lantern House admin
   host, seed data, public rendering boundaries, and payment safety boundary.
-- `Playwright (chromium|firefox|webkit)` runs the five browser journeys independently
+- `Playwright (chromium|firefox|webkit)` runs the six browser journeys independently
   in each engine. A failed journey retains its trace, screenshot, browser errors, and
   application logs for seven days.
 - `Playwright provider (PostgreSql|SqlServer)` runs the dynamic CMS create/upload/edit,

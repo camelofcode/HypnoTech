@@ -2,12 +2,14 @@ using System.Collections.Generic;
 using HypnoTech.Cms.Contracts.Interfaces;
 using HypnoTech.Cms.MongoDb;
 using HypnoTech.Common.Dal.Repositories;
+using HypnoTech.Common.Models.Settings;
 using HypnoTech.Ecommerce.Dal.Repositories;
 using HypnoTech.Media.Dal.Repositories;
 using HypnoTech.MongoDb;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using Xunit;
 
@@ -15,6 +17,36 @@ namespace HypnoTech.Cms.MongoDb.IntegrationTests;
 
 public sealed class MongoRegistrationTests
 {
+    [Fact]
+    public void Legacy_email_settings_keep_their_original_bson_when_saved()
+    {
+        HypnoTech.Common.Dal.MongoDb.StartupBuilderExtensions.UseMongoDbForCommon(
+            new ServiceCollection(), BuildConfiguration());
+        var legacy = new BsonDocument
+        {
+            { "enabled", true },
+            { "smtpServer", "relay.example.test" },
+            { "mailboxUser", "user" },
+            { "mailboxPassword", "synthetic" },
+            { "sender", "sender@example.test" },
+            { "defaultRecipient", "recipient@example.test" }
+        };
+
+        var email = BsonSerializer.Deserialize<EmailConfig>(legacy);
+
+        Assert.True(email.EnableEmails);
+        Assert.Equal("relay.example.test", email.SmtpServer);
+        Assert.Equal(25, email.SmtpPort);
+        Assert.False(email.UseStartTls);
+        Assert.Equal(legacy, email.ToBsonDocument());
+
+        email.SmtpPort = 587;
+        email.UseStartTls = true;
+        var updated = email.ToBsonDocument();
+        Assert.Equal(587, updated["smtpPort"].AsInt32);
+        Assert.True(updated["useStartTls"].AsBoolean);
+    }
+
     [Fact]
     public void Mongo_options_without_explicit_connection_string_preserve_server_and_port_fallback()
     {

@@ -13,6 +13,48 @@ public sealed class AdminAuthenticationTests : DemoPageTest
     }
 
     [Fact]
+    public Task Admin_can_edit_and_reload_email_settings() =>
+        RunJourneyAsync(
+            nameof(Admin_can_edit_and_reload_email_settings),
+            async page =>
+            {
+                await LoginAsync(page);
+                await page.GotoAsync($"{Fixture.AdminUrl}/Settings/Config");
+                var port = page.GetByRole(AriaRole.Row).Filter(new() { HasText = "SMTP Port" });
+                var tls = page.GetByLabel("Use STARTTLS");
+                await Assertions.Expect(port.GetByRole(AriaRole.Textbox)).ToHaveValueAsync("25");
+                await Assertions.Expect(tls).Not.ToBeCheckedAsync();
+
+                await port.GetByRole(AriaRole.Button, new() { Name = "Edit" }).ClickAsync();
+                await port.GetByRole(AriaRole.Textbox).FillAsync("65536");
+                await port.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
+                await Assertions.Expect(page.GetByText("Enter an SMTP port between 1 and 65535.")).ToBeVisibleAsync();
+                await port.GetByRole(AriaRole.Textbox).FillAsync("587");
+                await page.RunAndWaitForResponseAsync(
+                    () => port.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync(),
+                    IsConfigSave);
+                await page.RunAndWaitForResponseAsync(
+                    () => page.GetByRole(AriaRole.Row).Filter(new() { HasText = "Use STARTTLS" })
+                        .Locator(".slider").ClickAsync(),
+                    IsConfigSave);
+
+                var server = page.GetByRole(AriaRole.Row).Filter(new() { HasText = "SMTP Server" });
+                await server.GetByRole(AriaRole.Button, new() { Name = "Edit" }).ClickAsync();
+                await server.GetByRole(AriaRole.Textbox).FillAsync("relay.example.test");
+                await page.RunAndWaitForResponseAsync(
+                    () => server.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync(),
+                    IsConfigSave);
+
+                await page.ReloadAsync();
+                await Assertions.Expect(server.GetByRole(AriaRole.Textbox)).ToHaveValueAsync("relay.example.test");
+                await Assertions.Expect(port.GetByRole(AriaRole.Textbox)).ToHaveValueAsync("587");
+                await Assertions.Expect(tls).ToBeCheckedAsync();
+            });
+
+    private static bool IsConfigSave(IResponse response) =>
+        response.Url.Contains("/Settings/Config/Save") && response.Ok;
+
+    [Fact]
     public Task Protected_admin_route_requires_login_and_authenticated_user_can_log_out() =>
         RunJourneyAsync(
             nameof(Protected_admin_route_requires_login_and_authenticated_user_can_log_out),

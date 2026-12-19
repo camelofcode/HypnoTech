@@ -45,6 +45,22 @@
                     </td>
                 </tr>
                 <tr>
+                    <td><strong>SMTP Port</strong></td>
+                    <td>
+                        <partial name="_ConfigTextBox" model="@(new ConfigTextBoxModel("email_smtpPort", "fa fa-plug"))" />
+                    </td>
+                </tr>
+                <tr>
+                    <td><strong>Use STARTTLS</strong></td>
+                    <td>
+                        <label class="switch">
+                            <input type="checkbox" aria-label="Use STARTTLS" data-bind="checked: email_useStartTls">
+                            <span class="slider"></span>
+                        </label>
+                        <small class="form-text text-muted">Requires an encrypted connection, usually on port 587. Implicit TLS on port 465 is unsupported.</small>
+                    </td>
+                </tr>
+                <tr>
                     <td><strong>Mailbox User</strong></td>
                     <td>
                         <partial name="_ConfigTextBox" model="@(new ConfigTextBoxModel("email_mailboxUser", "fa fa-user"))" />

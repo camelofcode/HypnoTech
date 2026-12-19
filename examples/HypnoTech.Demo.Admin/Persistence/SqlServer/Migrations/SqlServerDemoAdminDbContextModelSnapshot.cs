@@ -495,8 +495,14 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
                             b1.Property<string>("Sender")
                                 .HasColumnType("nvarchar(max)");
 
+                            b1.Property<int>("SmtpPort")
+                                .HasColumnType("int");
+
                             b1.Property<string>("SmtpServer")
                                 .HasColumnType("nvarchar(max)");
+
+                            b1.Property<bool>("UseStartTls")
+                                .HasColumnType("bit");
 
                             b1.HasKey("ConfigPersistenceId");
 
