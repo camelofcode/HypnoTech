@@ -22,9 +22,10 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
                 type: "bit",
                 nullable: true);
 
+            // Generated scripts add the columns in this batch, so defer binding their names.
             migrationBuilder.Sql("""
-                UPDATE [config] SET [Email_SmtpPort] = 25, [Email_UseStartTls] = 0
-                WHERE [Email_EnableEmails] IS NOT NULL
+                EXEC(N'UPDATE [config] SET [Email_SmtpPort] = 25, [Email_UseStartTls] = 0
+                       WHERE [Email_EnableEmails] IS NOT NULL');
                 """);
         }
 

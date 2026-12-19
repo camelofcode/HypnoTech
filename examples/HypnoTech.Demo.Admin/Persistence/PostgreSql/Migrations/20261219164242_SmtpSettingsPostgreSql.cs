@@ -24,7 +24,7 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
 
             migrationBuilder.Sql("""
                 UPDATE "config" SET "Email_SmtpPort" = 25, "Email_UseStartTls" = FALSE
-                WHERE "Email_EnableEmails" IS NOT NULL
+                WHERE "Email_EnableEmails" IS NOT NULL;
                 """);
         }
 
