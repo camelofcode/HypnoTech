@@ -6,6 +6,7 @@ using HypnoTech.Common.Models.Settings;
 using HypnoTech.MongoDb;
 using Microsoft.Extensions.Options;
 using MongoDB.Bson;
+using MongoDB.Driver;
 
 namespace HypnoTech.Common.Dal.MongoDb.Repositories
 {
@@ -25,6 +26,7 @@ namespace HypnoTech.Common.Dal.MongoDb.Repositories
             await Collection.ReplaceOneAsync(
                 new BsonDocument(),
                 config.ToBsonDocument(),
+                new ReplaceOptions { IsUpsert = true },
                 cancellationToken: cancellationToken);
         }
     }

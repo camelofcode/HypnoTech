@@ -79,6 +79,36 @@ Upgrade all hosts sharing a configuration before changing the settings.
   Disable delivery before reverting a host that requires STARTTLS. The down
   migrations remove the two columns.
 
+## Payment provider configuration
+
+On the 1.2 branch, `Ecommerce:Providers` controls the tabs under **Settings →
+Configuration** when `Ecommerce:Enabled` is true. Use `["Paypal"]`, `["Stripe"]`,
+`["Paypal", "Stripe"]` or `[]`. Names are case-insensitive. Omitting the list
+keeps the original PayPal tab. Disabled ecommerce hides both tabs. Editing
+other settings preserves the credentials of hidden providers.
+
+Stripe starts disabled in Sandbox mode. Like PayPal, it stores one set of
+credentials. Switching modes leaves the saved values unchanged. Enter the
+publishable key, secret or restricted API key and webhook signing secret for
+the selected mode. [Lantern House](../examples/README.md#payment-settings)
+uses dummy values to test both modes. The return URL can
+include `{CHECKOUT_SESSION_ID}`. Enter the currency as a three-letter code and
+shipping destinations as comma-separated two-letter country codes. These are
+settings for the planned embedded checkout. Saving them does not contact Stripe.
+
+Payment secrets remain in the configuration database. The initial page and
+CMS JSON downloads omit their values. An administrator with the `config` role
+can use **Reveal** to fetch one stored secret at a time. Keep a separate secure
+copy of credentials needed when restoring a CMS JSON export.
+
+- MongoDB stores an optional `config.stripe` subdocument. Existing documents
+  require no migration. Upgrade hosts that share the collection together.
+  Before reverting to a version without Stripe support, back up the settings
+  and remove the `stripe` field.
+- EF Core hosts need a migration for the optional owned `Stripe` settings.
+  The example Admin includes migrations for PostgreSQL and SQL Server. The
+  down migrations remove only the new nullable `Stripe_*` columns.
+
 ## Platform policy
 
 Linux is the required development/CI and supported production platform. The CI

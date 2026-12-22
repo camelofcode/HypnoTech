@@ -17,7 +17,7 @@ repository. Nothing was copied or adapted from a production client site.
   galleries, merchandise categories, product options, postage profiles, and the
   platform basket and calculation-only checkout.
 - Database-backed navigation that the admin Features screen can enable, rename, and
-  reorder, plus editable site and email configuration.
+  reorder, plus editable site, email, PayPal and Stripe settings.
 - A responsive original website exercised by focused Playwright desktop and mobile
   journeys.
 - Progressive partial-page navigation with full-document fallback, persistent audio
@@ -168,6 +168,38 @@ command is optional for ordinary local use.
 The initial Phase 4 preview used the database name `hypnotech_demo`. The corrected
 example uses `hypnotech_demo_lantern`, so an existing named volume receives the revised
 seed without deleting the earlier preview database. The full reset below removes both.
+
+## Payment settings
+
+Open **Settings → Configuration** in Admin. Lantern House shows PayPal and
+Stripe with the following settings in `appsettings.json`.
+
+```json
+{
+  "Ecommerce": {
+    "Enabled": true,
+    "Providers": [ "Paypal", "Stripe" ]
+  }
+}
+```
+
+Stripe starts disabled with Sandbox selected. Use dummy values to test the
+Stripe tab.
+
+| Field | Sandbox | Live |
+| --- | --- | --- |
+| Publishable key | `pk_test_example` | `pk_live_synthetic` |
+| Secret key | `sk_test_example` | `sk_live_synthetic` |
+| Webhook signing secret | `whsec_example` | `whsec_synthetic_live` |
+
+Save the Sandbox values, switch to Live and reload. Like PayPal, Stripe has
+one set of credentials. Switching mode leaves those values unchanged. Click
+**Reveal** to check a stored secret and **Hide** to mask it again. Replace the
+values with the Live examples, then switch back to Sandbox and reload to
+verify that the replacements persist. Checkout only calculates totals in both modes.
+
+See [payment provider configuration](../docs/compatibility.md#payment-provider-configuration)
+for provider selection and database upgrades.
 
 ## Payment safety
 

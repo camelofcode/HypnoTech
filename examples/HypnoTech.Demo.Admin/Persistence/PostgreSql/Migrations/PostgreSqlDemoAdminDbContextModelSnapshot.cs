@@ -565,12 +565,51 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
                                 .HasForeignKey("ConfigPersistenceId");
                         });
 
+                    b.OwnsOne("HypnoTech.Common.Models.Settings.StripeConfig", "Stripe", b1 =>
+                        {
+                            b1.Property<int>("ConfigPersistenceId")
+                                .HasColumnType("integer");
+
+                            b1.Property<string>("AllowedShippingCountries")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("Currency")
+                                .HasColumnType("text");
+
+                            b1.Property<bool>("Enabled")
+                                .HasColumnType("boolean");
+
+                            b1.Property<bool>("IsProduction")
+                                .HasColumnType("boolean");
+
+                            b1.Property<string>("PublishableKey")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("ReturnUrl")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("SecretKey")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("WebhookSecret")
+                                .HasColumnType("text");
+
+                            b1.HasKey("ConfigPersistenceId");
+
+                            b1.ToTable("config");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ConfigPersistenceId");
+                        });
+
                     b.Navigation("Email");
 
                     b.Navigation("MainSite")
                         .IsRequired();
 
                     b.Navigation("Paypal");
+
+                    b.Navigation("Stripe");
                 });
 
             modelBuilder.Entity("HypnoTech.Common.Models.Settings.SerilogEntry", b =>

@@ -565,12 +565,51 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
                                 .HasForeignKey("ConfigPersistenceId");
                         });
 
+                    b.OwnsOne("HypnoTech.Common.Models.Settings.StripeConfig", "Stripe", b1 =>
+                        {
+                            b1.Property<int>("ConfigPersistenceId")
+                                .HasColumnType("int");
+
+                            b1.Property<string>("AllowedShippingCountries")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("Currency")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<bool>("Enabled")
+                                .HasColumnType("bit");
+
+                            b1.Property<bool>("IsProduction")
+                                .HasColumnType("bit");
+
+                            b1.Property<string>("PublishableKey")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("ReturnUrl")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("SecretKey")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("WebhookSecret")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.HasKey("ConfigPersistenceId");
+
+                            b1.ToTable("config");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ConfigPersistenceId");
+                        });
+
                     b.Navigation("Email");
 
                     b.Navigation("MainSite")
                         .IsRequired();
 
                     b.Navigation("Paypal");
+
+                    b.Navigation("Stripe");
                 });
 
             modelBuilder.Entity("HypnoTech.Common.Models.Settings.SerilogEntry", b =>

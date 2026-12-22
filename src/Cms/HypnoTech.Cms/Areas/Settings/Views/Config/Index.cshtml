@@ -1,8 +1,6 @@
 @using HypnoTech.Cms.Areas.Settings.ViewModels
-@using Microsoft.Extensions.Configuration
 @model HypnoTech.Common.Models.Settings.Config
 @addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
-@inject IConfiguration config
 @{
     ViewBag.Title = "Config";
     Layout = "_SettingsLayout";
@@ -13,15 +11,21 @@
     <ul class="nav nav-tabs mb-4" id="myTab" role="tablist">
 
         <li class="nav-item">
-            <a class="nav-link active" id="email-tab" data-toggle="tab" href="#email" role="tab" aria-controls="email" aria-selected="false">Email</a>
+            <a class="nav-link active" id="email-tab" data-toggle="tab" href="#email" role="tab" aria-controls="email" aria-selected="true">Email</a>
         </li>
         <li class="nav-item">
             <a class="nav-link" id="website-tab" data-toggle="tab" href="#website" role="tab" aria-controls="website" aria-selected="false">Main Site</a>
         </li>
-        @if (config.GetValue("ecommerce:enabled", false))
+        @if (Model.Paypal != null)
         {
             <li class="nav-item">
-                <a class="nav-link" id="paypal-tab" data-toggle="tab" href="#paypal" role="tab" aria-controls="paypal" aria-selected="true">Paypal</a>
+                <a class="nav-link" id="paypal-tab" data-toggle="tab" href="#paypal" role="tab" aria-controls="paypal" aria-selected="false">PayPal</a>
+            </li>
+        }
+        @if (Model.Stripe != null)
+        {
+            <li class="nav-item">
+                <a class="nav-link" id="stripe-tab" data-toggle="tab" href="#stripe" role="tab" aria-controls="stripe" aria-selected="false">Stripe</a>
             </li>
         }
     </ul>
@@ -103,10 +107,10 @@
                 </tr>
             </table>
         </div>
-        @if (config.GetValue("ecommerce:enabled", false))
+        @if (Model.Paypal != null)
         {
             <div class="tab-pane fade" id="paypal" role="tabpanel" aria-labelledby="paypal-tab">
-                <h2>Paypal</h2>
+                <h2>PayPal</h2>
                 <table class="table table-striped">
                     <tr>
                         <td><strong>API Client Id</strong></td>
@@ -117,7 +121,7 @@
                     <tr>
                         <td><strong>API Client Secret</strong></td>
                         <td>
-                            <partial name="_ConfigTextBox" model="@(new ConfigTextBoxModel("paypal_apiClientSecret", "fa fa-key"))" />
+                            <partial name="_ConfigTextBox" model="@(new ConfigTextBoxModel("paypal_apiClientSecret", "fa fa-lock") { IsSecret = true })" />
                         </td>
                     </tr>
                     <tr>
@@ -158,12 +162,79 @@
                 </table>
             </div>
         }
+        @if (Model.Stripe != null)
+        {
+            <div class="tab-pane fade" id="stripe" role="tabpanel" aria-labelledby="stripe-tab">
+                <h2>Stripe</h2>
+                <table class="table table-striped">
+                    <tr>
+                        <td><strong>Enable Stripe</strong></td>
+                        <td>
+                            <label class="switch">
+                                <input type="checkbox" aria-label="Enable Stripe" data-bind="checked: stripe_enabled">
+                                <span class="slider"></span>
+                            </label>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><strong>Publishable Key</strong></td>
+                        <td>
+                            <partial name="_ConfigTextBox" model="@(new ConfigTextBoxModel("stripe_publishableKey", "fa fa-key"))" />
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><strong>Secret Key</strong></td>
+                        <td>
+                            <partial name="_ConfigTextBox" model="@(new ConfigTextBoxModel("stripe_secretKey", "fa fa-lock") { IsSecret = true })" />
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><strong>Webhook Signing Secret</strong></td>
+                        <td>
+                            <partial name="_ConfigTextBox" model="@(new ConfigTextBoxModel("stripe_webhookSecret", "fa fa-lock") { IsSecret = true })" />
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><strong>Return URL</strong></td>
+                        <td>
+                            <partial name="_ConfigTextBox" model="@(new ConfigTextBoxModel("stripe_returnUrl", "fa fa-globe"))" />
+                            <small class="form-text text-muted">Include <code>{CHECKOUT_SESSION_ID}</code> where Stripe should insert the session ID.</small>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><strong>Currency</strong></td>
+                        <td>
+                            <partial name="_ConfigTextBox" model="@(new ConfigTextBoxModel("stripe_currency", "fa fa-coins"))" />
+                            <small class="form-text text-muted">Enter a three-letter currency code, such as GBP.</small>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><strong>Shipping Countries</strong></td>
+                        <td>
+                            <partial name="_ConfigTextBox" model="@(new ConfigTextBoxModel("stripe_allowedShippingCountries", "fa fa-globe"))" />
+                            <small class="form-text text-muted">Enter two-letter country codes separated by commas, such as GB, IE.</small>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><strong>Mode</strong></td>
+                        <td>
+                            <span class="h3 badge badge-secondary">sandbox</span>
+                            <label class="switch">
+                                <input type="checkbox" aria-label="Stripe live mode" data-bind="checked: stripe_isProduction">
+                                <span class="slider"></span>
+                            </label>
+                            <span class="h3 badge badge-primary">live</span>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+        }
     </div>
 </div>
 
 @section Scripts{
     <script type="text/javascript">
-        var model = new ConfigViewModel(@Html.Raw(Json.Serialize(Model)), @Json.Serialize(config.GetValue("ecommerce:enabled", false)));
+        var model = new ConfigViewModel(@Json.Serialize(Model));
         ko.applyBindings(model, document.getElementById("config-page"));
     </script>
 }

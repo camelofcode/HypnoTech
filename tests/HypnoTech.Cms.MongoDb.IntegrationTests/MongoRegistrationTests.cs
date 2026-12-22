@@ -18,6 +18,28 @@ namespace HypnoTech.Cms.MongoDb.IntegrationTests;
 public sealed class MongoRegistrationTests
 {
     [Fact]
+    public void Legacy_config_preserves_paypal_bson_without_adding_other_providers()
+    {
+        HypnoTech.Common.Dal.MongoDb.StartupBuilderExtensions.UseMongoDbForCommon(
+            new ServiceCollection(), BuildConfiguration());
+        var legacy = BsonDocument.Parse("""
+            {
+              "paypal": {
+                "apiClientId": "example-client", "apiClientSecret": "synthetic",
+                "apiUrl": null, "salesUrl": null, "paymentCompleteUrl": null,
+                "paymentCancelledUrl": null, "production": true
+              },
+              "email": null, "mainSite": null
+            }
+            """);
+
+        var config = BsonSerializer.Deserialize<Config>(legacy);
+
+        Assert.True(config.Paypal.IsProduction);
+        Assert.Equal(legacy, config.ToBsonDocument());
+    }
+
+    [Fact]
     public void Legacy_email_settings_keep_their_original_bson_when_saved()
     {
         HypnoTech.Common.Dal.MongoDb.StartupBuilderExtensions.UseMongoDbForCommon(

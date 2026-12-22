@@ -74,6 +74,7 @@ namespace HypnoTech.Common.Dal.MongoDb
             BsonClassMapRegistration.RegisterIfNeeded<Config>(cm =>
             {
                 cm.MapMember(c => c.Paypal).SetElementName("paypal");
+                cm.MapMember(c => c.Stripe).SetElementName("stripe").SetIgnoreIfNull(true);
                 cm.MapMember(c => c.Email).SetElementName("email");
                 cm.MapMember(c => c.MainSite).SetElementName("mainSite");
             });
@@ -88,6 +89,18 @@ namespace HypnoTech.Common.Dal.MongoDb
                 cm.MapMember(c => c.PaymentCancelledUrl).SetElementName("paymentCancelledUrl");
                 cm.MapMember(c => c.IsProduction).SetElementName("production").SetSerializer(new BooleanSerializer(BsonType.Boolean));
 
+            });
+
+            BsonClassMapRegistration.RegisterIfNeeded<StripeConfig>(cm =>
+            {
+                cm.MapMember(c => c.Enabled).SetElementName("enabled");
+                cm.MapMember(c => c.IsProduction).SetElementName("production");
+                cm.MapMember(c => c.PublishableKey).SetElementName("publishableKey");
+                cm.MapMember(c => c.SecretKey).SetElementName("secretKey");
+                cm.MapMember(c => c.WebhookSecret).SetElementName("webhookSecret");
+                cm.MapMember(c => c.ReturnUrl).SetElementName("returnUrl");
+                cm.MapMember(c => c.Currency).SetElementName("currency");
+                cm.MapMember(c => c.AllowedShippingCountries).SetElementName("allowedShippingCountries");
             });
 
             BsonClassMapRegistration.RegisterIfNeeded<EmailConfig>(cm =>
