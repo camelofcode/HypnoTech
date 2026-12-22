@@ -29,6 +29,7 @@
     </div>
     <aside class="order-summary">
         <h2>Summary</h2>
+        @await Html.PartialAsync("_DiscountCode")
         <dl>
             <div class="sale-saving" data-bind="visible: discount"><dt>You save</dt><dd data-bind="text: formattedDiscount"></dd></div>
             <div class="total"><dt>Subtotal</dt><dd data-bind="text: formattedSubtotal">£0.00</dd></div>

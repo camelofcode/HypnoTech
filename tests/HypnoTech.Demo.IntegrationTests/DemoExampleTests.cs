@@ -271,9 +271,9 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
         {
             new() { StartsAt = now.AddDays(2) },
             new() { EndsAt = now.AddDays(-2) },
-            new() { Code = "SECRET" },
+            new() { Code = "OTHER" },
             new() { MaximumTotalUses = 2 },
-            new() { Type = PromotionType.MoneyOff },
+            new() { Type = PromotionType.MoneyOff, Code = "SECRET", MaximumTotalUses = 1 },
             new() { Type = PromotionType.BuyXGetY, RewardProducts = [new() { WholeShop = true }] }
         })
         {
@@ -313,6 +313,33 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
         Assert.All(cards, item => Assert.Equal(13m, item.UnitPrice));
         var qualified = await pricing.CalculateAsync(new BasketPricing(summary, catalogue), token);
         Assert.Equal(7.60m, qualified.Discount);
+
+        var code = new Promotion
+        {
+            Name = "Mailing list", Code = "SAVE10", Type = PromotionType.MoneyOff,
+            DiscountAmount = 10m, DiscountType = DiscountType.FixedAmount,
+            QualifyingProducts = [new() { WholeShop = true }], MinimumSpend = 25m, Enabled = true
+        };
+        Assert.Null(await promotions.SavePromotionAsync(code, token));
+        summary.PromotionCode = " save10 ";
+        summary.Items = [summary.Items[1], summary.Items[2]];
+        basket = await services.GetRequiredService<IBasketService>().GetDetailsAsync(summary, token);
+        checkout = await services.GetRequiredService<ICheckoutService>().GetCheckoutDetailsAsync(summary, token);
+        Assert.Equal("SAVE10", basket.AppliedPromotionCode);
+        Assert.Equal(basket.AppliedPromotionCode, checkout.AppliedPromotionCode);
+        Assert.Equal(basket.PromotionCodeMessage, checkout.PromotionCodeMessage);
+        Assert.Equal(10m, checkout.Discount);
+        Assert.Equal(26.50m, checkout.Total);
+        Assert.Equal(4m, checkout.SpecialDeliveryCost);
+        Assert.Equal(4.50m, checkout.Postage);
+        Assert.Null((await disabled.CalculateAsync(new BasketPricing(summary, catalogue), token)).AppliedPromotionCode);
+        summary.Items.RemoveAt(1);
+        code.MinimumSpend = 16;
+        Assert.Null(await promotions.SavePromotionAsync(code, token));
+        checkout = await services.GetRequiredService<ICheckoutService>().GetCheckoutDetailsAsync(summary, token);
+        Assert.Null(checkout.AppliedPromotionCode);
+        Assert.Contains("£2.00", checkout.PromotionCodeMessage);
+        Assert.Equal(1m, checkout.Discount);
 
         foreach (var promotion in await promotions.GetPromotionsAsync(token))
         {

@@ -832,10 +832,23 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
                                 .IsRequired()
                                 .HasColumnType("text");
 
+                            b1.Property<string>("PromotionCode")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("PromotionId")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("PromotionName")
+                                .HasColumnType("text");
+
                             b1.Property<int>("Quantity")
                                 .HasColumnType("integer");
 
                             b1.Property<decimal>("RowPrice")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("numeric(18,2)");
+
+                            b1.Property<decimal?>("UnitDiscount")
                                 .HasPrecision(18, 2)
                                 .HasColumnType("numeric(18,2)");
 

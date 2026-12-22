@@ -11,6 +11,9 @@ function updateCookieName() {
 function writeCartToCookie(cart) {
     updateCookieName();
     Cookies.set(cookieName, JSON.stringify(cart));
+    if (cart.length === 0) {
+        Cookies.expire(cookieName + "-promotion");
+    }
 }
 
 function readCartFromCookie() {
@@ -97,10 +100,51 @@ function CartItemViewModel(data) {
     });
 }
 
+function PromotionCodeViewModel() {
+    var self = this;
+    self.entry = ko.observable("");
+    self.submitted = ko.observable("");
+    self.message = ko.observable("");
+    self.applied = ko.observable(false);
+
+    self.apply = function () {
+        updateCookieName();
+        var code = self.entry().trim();
+        if (code) {
+            Cookies.set(cookieName + "-promotion", code);
+        } else {
+            Cookies.expire(cookieName + "-promotion");
+        }
+        events.trigger("cart:updated");
+    };
+
+    self.remove = function () {
+        self.entry("");
+        self.apply();
+    };
+
+    self.read = function () {
+        updateCookieName();
+        var code = Cookies.get(cookieName + "-promotion") || "";
+        if (self.submitted() !== code) {
+            self.submitted(code);
+            self.entry(code);
+            self.update(null);
+        }
+        return code;
+    };
+
+    self.update = function (quote) {
+        self.message(quote && quote.promotionCodeMessage || "");
+        self.applied(!!(quote && quote.appliedPromotionCode));
+    };
+}
+
 function CartViewModel() {
     var self = this;
 
     self.items = ko.observableArray([]);
+    self.promotion = new PromotionCodeViewModel();
     self.subTotal = ko.observable(0);
     self.discount = ko.observable(0);
     self.formattedDiscount = ko.pureComputed(function () {
@@ -118,13 +162,17 @@ function CartViewModel() {
         }
         var cart = readCartFromCookie();
         if (cart) {
-            cartRequest = ajax.post("/Basket/GetDetails", { items: cart }).done(function (data) {
+            cartRequest = ajax.post("/Basket/GetDetails", {
+                items: cart,
+                promotionCode: self.promotion.read()
+            }).done(function (data) {
                 self.items([]);
                 for (var i = 0; i < data.items.length; i++) {
                     self.items.push(new CartItemViewModel(data.items[i]));
                 }
                 self.subTotal(data.subTotal);
                 self.discount(data.discount || 0);
+                self.promotion.update(data);
             });
         } else {
             self.items([]);

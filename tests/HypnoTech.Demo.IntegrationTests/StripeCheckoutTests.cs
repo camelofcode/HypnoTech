@@ -46,10 +46,11 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
     };
 
     [Theory]
-    [InlineData(false, 1400, 3575)]
-    [InlineData(true, 1120, 3015)]
+    [InlineData(false, 1400, 3575, null)]
+    [InlineData(true, 1120, 3015, null)]
+    [InlineData(true, 1120, 3015, "PRINT20")]
     public async Task Sandbox_checkout_saves_priced_order_and_fulfils_only_after_a_signed_paid_event(
-        bool saleEnabled, int unitPence, int totalPence)
+        bool saleEnabled, int unitPence, int totalPence, string code)
     {
         var token = TestContext.Current.CancellationToken;
         var root = Directory.CreateTempSubdirectory("lantern-checkout-").FullName;
@@ -190,12 +191,18 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             var promotions = scope.ServiceProvider.GetRequiredService<IPromotionRepository>();
             var sale = new Promotion
             {
-                Name = "Prints sale", Enabled = saleEnabled, DiscountAmount = 20m,
+                Name = "Prints sale", Enabled = saleEnabled, DiscountAmount = 20m, Code = code,
+                Type = code == null ? PromotionType.Sale : PromotionType.MoneyOff,
                 QualifyingProducts = [new() { Category = "Shop", SubCategory = "Prints" }]
             };
             Assert.Null(await promotions.SavePromotionAsync(sale, token));
             if (saleEnabled)
             {
+                if (code != null)
+                {
+                    Assert.DoesNotContain(code, await client.GetStringAsync("/Shop", token));
+                    form["summary.promotionCode"] = " print20 ";
+                }
                 form["summary.expectedTotal"] = "35.75";
                 foreach (var path in new[] { "/Checkout/Pay", "/Checkout/PayWithStripe" })
                 {
@@ -211,6 +218,9 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
                 Assert.Contains("\"total\":\"30.15\"", paypal.CreateRequestBody);
                 var paypalOrder = await orders.GetOrderAsync("PAY-SYNTHETIC", token);
                 Assert.Equal(30.15m, paypalOrder.Total);
+                Assert.Equal(5.60m, paypalOrder.Discount);
+                Assert.Equal(code, paypalOrder.PromotionCode);
+                Assert.Equal(sale.Id, Assert.Single(paypalOrder.Items).PromotionId);
                 Assert.Equal(11.20m, Assert.Single(paypalOrder.Items).RowPrice);
             }
             using var response = await PayAsync();
@@ -240,6 +250,9 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             Assert.Equal(3.25m, created.SpecialDeliveryCost);
             Assert.Equal(7.75m, created.Postage);
             Assert.Equal(totalPence / 100m, created.Total);
+            Assert.Equal(code, created.PromotionCode);
+            Assert.Equal(saleEnabled ? 5.60m : 0m, created.Discount);
+            Assert.Equal(14m, Assert.Single(created.Items).OriginalUnitPrice);
             Assert.Equal(unitPence / 100m, Assert.Single(created.Items).RowPrice);
             await promotions.RemovePromotionAsync(sale.Id, token);
             profile.UnitedKingdom.TrackingSurcharge = 9m;
@@ -273,6 +286,15 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
                 var content = WebUtility.HtmlDecode(await File.ReadAllTextAsync(file, token));
                 Assert.Contains("Delivery £7.75 (tracked)", content);
                 Assert.Contains(saleEnabled ? "Total £30.15" : "Total £35.75", content);
+                if (saleEnabled)
+                {
+                    Assert.Contains("Discount £5.60", content);
+                    Assert.Contains("Prints sale", content);
+                }
+                if (code != null)
+                {
+                    Assert.Contains(code, content);
+                }
             }
             var email = Assert.Single(Directory.GetFiles("TestEmails", "*confirmation.html"));
             Assert.Contains("SYNTHETIC-1", await File.ReadAllTextAsync(email, token));

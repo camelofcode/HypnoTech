@@ -28,6 +28,8 @@ namespace HypnoTech.Ecommerce.Models.Basket
 
         public string PromotionName { get; }
 
+        public string PromotionCode { get; }
+
         public BasketItemSummary Summary { get; set; }
 
         public string DownloadCodeId { get; set; }
@@ -48,6 +50,7 @@ namespace HypnoTech.Ecommerce.Models.Basket
             Quantity = quantity;
             PromotionId = promotion?.Id;
             PromotionName = promotion?.Name;
+            PromotionCode = promotion?.Code?.Trim();
             UnitDiscount = unitDiscount;
         }
 

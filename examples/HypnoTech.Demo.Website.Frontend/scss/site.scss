@@ -146,6 +146,15 @@ h3 { font-size: 1.65rem; }
 .sale-saving { display: block; color: var(--indigo); font-weight: 700; overflow-wrap: anywhere; }
 .drawer-cart-summary .sale-saving { font-size: .85rem; }
 .order-summary .sale-saving { font-size: .95rem; }
+.discount-code { margin-top: 1.2rem; }
+.discount-code fieldset { display: flex; align-items: end; gap: .5rem; min-width: 0; border: 0; padding: 0; margin: 0; }
+.discount-code form label { flex: 1; min-width: 0; margin: 0; font-size: .9rem; font-weight: 700; }
+.discount-code input { display: block; margin-top: .35rem; width: 100%; min-width: 0; padding: 0 .75rem; font: inherit; font-weight: 400; border: 1px solid var(--line); background: white; }
+.discount-code input, .discount-code .button { height: 2.65rem; border-radius: .6rem; }
+.discount-code form .button { flex: none; width: auto; margin: 0; padding: 0 1.1rem; }
+.discount-code .button:disabled { opacity: .6; cursor: default; }
+.discount-code [role=status]:not(:empty) { margin-top: .5rem; font-size: .9rem; }
+.discount-code .text-button { margin-top: .45rem; }
 .product-detail label, .product-detail select { display: block; width: 100%; margin-bottom: .7rem; }
 .product-detail select, .order-summary select { padding: .8rem; border: 1px solid var(--line); border-radius: .6rem; background: white; }
 .product-detail .button { margin-top: 1rem; }

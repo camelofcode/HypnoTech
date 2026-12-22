@@ -13,6 +13,11 @@ namespace HypnoTech.Ecommerce.Models.Basket
 
         public decimal SubTotal => Items.Sum(p => p.RowPrice);
 
+        public string AppliedPromotionCode => Items.FirstOrDefault(item =>
+            item.Discount > 0 && !string.IsNullOrEmpty(item.PromotionCode))?.PromotionCode;
+
+        public string PromotionCodeMessage { get; set; }
+
         public List<string> DownloadCodeIds => Items.Where(p => !string.IsNullOrEmpty(p.DownloadCodeId)).Select(p => p.DownloadCodeId).ToList();
 
         public BasketDetails()

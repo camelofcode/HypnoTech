@@ -118,6 +118,11 @@ namespace HypnoTech.Ecommerce.Dal.MongoDb
                 cm.MapMember(c => c.Item).SetElementName("item");
                 cm.MapMember(c => c.Quantity).SetElementName("quantity").SetSerializer(new Int32Serializer(BsonType.Int32));
                 cm.MapMember(c => c.RowPrice).SetElementName("rowPrice").SetSerializer(new DecimalSerializer(BsonType.Decimal128));
+                cm.MapMember(c => c.UnitDiscount).SetElementName("unitDiscount").SetIgnoreIfNull(true)
+                    .SetSerializer(new NullableSerializer<decimal>(new DecimalSerializer(BsonType.Decimal128)));
+                cm.MapMember(c => c.PromotionId).SetElementName("promotionId").SetIgnoreIfNull(true);
+                cm.MapMember(c => c.PromotionName).SetElementName("promotionName").SetIgnoreIfNull(true);
+                cm.MapMember(c => c.PromotionCode).SetElementName("promotionCode").SetIgnoreIfNull(true);
             });
 
             BsonClassMapRegistration.RegisterIfNeeded<PostageAddress>(cm =>

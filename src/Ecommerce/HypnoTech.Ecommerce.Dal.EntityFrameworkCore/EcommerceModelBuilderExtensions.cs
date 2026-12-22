@@ -77,6 +77,9 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
                 entity.Ignore(order => order.PostageDisplay);
                 entity.Ignore(order => order.TotalDisplay);
                 entity.Ignore(order => order.SubTotalDisplay);
+                entity.Ignore(order => order.Discount);
+                entity.Ignore(order => order.DiscountDisplay);
+                entity.Ignore(order => order.PromotionCode);
                 entity.Property(order => order.Postage).HasPrecision(18, 2);
                 entity.Property(order => order.Total).HasPrecision(18, 2);
                 entity.Property(order => order.SubTotal).HasPrecision(18, 2);
@@ -86,6 +89,8 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
                 items.ToTable("orders_Items");
                 items.Property<int>("PersistenceId").ValueGeneratedOnAdd();
                 items.Property(item => item.RowPrice).HasPrecision(18, 2);
+                items.Property(item => item.UnitDiscount).HasPrecision(18, 2);
+                items.Ignore(item => item.OriginalUnitPrice);
                 items.HasKey("PersistenceId");
                 entity.Property(order => order.DownloadCodeIds)
                     .HasConversion(

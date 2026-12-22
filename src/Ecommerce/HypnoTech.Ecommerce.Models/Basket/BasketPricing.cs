@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace HypnoTech.Ecommerce.Models.Basket
@@ -47,11 +48,71 @@ namespace HypnoTech.Ecommerce.Models.Basket
             {
                 var at = now ?? DateTimeOffset.UtcNow;
                 var active = promotions.Where(p => p.Enabled && p.DiscountAmount > 0 &&
-                    (p.StartsAt == null || p.StartsAt <= at) && (p.EndsAt == null || at < p.EndsAt) &&
-                    (string.IsNullOrWhiteSpace(p.Code) || string.Equals(p.Code.Trim(), _promotionCode, StringComparison.OrdinalIgnoreCase)));
-                basket.Items = PromotionPricing.Apply(basket.Items, active);
+                    (p.StartsAt == null || p.StartsAt <= at) && (p.EndsAt == null || at < p.EndsAt)).ToArray();
+                var automatic = active.Where(p => string.IsNullOrWhiteSpace(p.Code)).ToArray();
+                if (string.IsNullOrEmpty(_promotionCode))
+                {
+                    basket.Items = PromotionPricing.Apply(basket.Items, automatic);
+                }
+                else
+                {
+                    var codes = active.Where(p => string.Equals(p.Code?.Trim(), _promotionCode,
+                        StringComparison.OrdinalIgnoreCase)).OrderBy(p => p.Id, StringComparer.Ordinal).ToArray();
+                    ApplyCode(basket, automatic, codes);
+                }
             }
             return basket;
         }
+
+        private static void ApplyCode(BasketDetails basket, Promotion[] automatic, Promotion[] codes)
+        {
+            if (codes.Length == 0)
+            {
+                basket.Items = PromotionPricing.Apply(basket.Items, automatic);
+                basket.PromotionCodeMessage = "This code is invalid or no longer available.";
+                return;
+            }
+
+            // Overlapping promotions can share the same code. Only one may be redeemed.
+            var lines = basket.Items;
+            basket.Items = codes.Select(code => PromotionPricing.Apply(lines, automatic.Append(code)))
+                .MinBy(items => items.Sum(item => item.RowPrice));
+            var saving = basket.Items.Where(item => !string.IsNullOrEmpty(item.PromotionCode)).Sum(item => item.Discount);
+            basket.PromotionCodeMessage = saving > 0
+                ? $"Code applied. You save {Currency(saving)} with this code."
+                : ExplainUnusedCode(lines, codes, basket.Discount);
+        }
+
+        private static string ExplainUnusedCode(List<BasketItemDetails> lines, Promotion[] codes, decimal discount)
+        {
+            var message = "There are no eligible items in your basket for this code.";
+            foreach (var code in codes)
+            {
+                var eligible = PromotionPricing.QualifyingLines(lines, code);
+                if (eligible.Count == 0)
+                {
+                    continue;
+                }
+                var missing = code.RequiredQuantity - eligible.Sum(line => line.Quantity);
+                var spend = code.MinimumSpend - eligible.Sum(line => line.RowPrice);
+                if (missing > 0)
+                {
+                    message = $"Add {missing} more eligible {(missing == 1 ? "item" : "items")} to use this code.";
+                }
+                else if (spend > 0)
+                {
+                    message = $"Spend {Currency(spend)} more on eligible items to use this code.";
+                }
+                else
+                {
+                    return discount > 0
+                        ? "The automatic offers already save you at least as much as this code."
+                        : "This code does not reduce the price of these items.";
+                }
+            }
+            return message;
+        }
+
+        private static string Currency(decimal amount) => amount.ToString("C", CultureInfo.GetCultureInfo("en-GB"));
     }
 }

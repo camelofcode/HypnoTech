@@ -108,6 +108,11 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             {
                 var redirectUrl = result.Links.FirstOrDefault(p => p.Method == "REDIRECT")?.Href;
                 var order = result.ToOrder(details.DownloadCodeIds);
+                if (details.Discount > 0)
+                {
+                    // PayPal returns paid prices without the original promotion allocations.
+                    order.Items = details.ToOrderItems();
+                }
                 order.TrackingSurcharge = details.Tracked ? details.TrackingSurcharge : null;
                 return PaypalCreateResponse.Success(order, redirectUrl);
             }

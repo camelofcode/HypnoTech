@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace HypnoTech.Ecommerce.Models
 {
@@ -36,6 +37,12 @@ namespace HypnoTech.Ecommerce.Models
         public decimal Total { get; set; }
 
         public string TotalDisplay => Total.ToString("C", new CultureInfo("en-GB"));
+
+        public decimal Discount => Items?.Sum(item => item.Quantity * (item.UnitDiscount ?? 0m)) ?? 0m;
+
+        public string DiscountDisplay => Discount > 0m ? Discount.ToString("C", new CultureInfo("en-GB")) : null;
+
+        public string PromotionCode => Items?.FirstOrDefault(item => !string.IsNullOrEmpty(item.PromotionCode))?.PromotionCode;
 
         public decimal SubTotal { get; set; }
 

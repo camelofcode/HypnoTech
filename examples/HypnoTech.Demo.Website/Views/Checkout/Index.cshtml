@@ -57,6 +57,7 @@
             <label for="checkout-delivery">Delivery method</label>
             <select id="checkout-delivery" data-bind="disable: processing() || calculating(), options: deliveryOptions, optionsText: 'text', optionsValue: 'value', value: specialDelivery"></select>
         </div>
+        @await Html.PartialAsync("_DiscountCode")
         <dl>
             <div class="sale-saving" data-bind="visible: discount"><dt>You save</dt><dd data-bind="text: formattedDiscount"></dd></div>
             <div><dt>Items</dt><dd data-bind="text: formattedSubtotal">£0.00</dd></div>

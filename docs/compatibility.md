@@ -142,14 +142,19 @@ role. Add a `Promotions` entry with that role to `Cms:SettingsPages` and grant
 the role to the appropriate users. Both ecommerce persistence registrations
 provide `IPromotionRepository`. No offers are seeded.
 
-Website hosts opt in to automatic sales with `Ecommerce:PromotionsEnabled`.
+Website hosts opt in to promotions with `Ecommerce:PromotionsEnabled`.
 The default is false. With the option enabled, register the promotion
 repository and apply the relational migrations before serving requests.
 `AddEcommerce` registers [IPromotionService](../src/Ecommerce/HypnoTech.Ecommerce.Frontend/Services/Interfaces/IPromotionService.cs).
 Use `GetProductPricesAsync` for the price of a single copy of each option.
-The shared basket and checkout services reprice all units against current
-sales. An offer with a code, a total use limit, or a type other than
-`Sale` stays inactive in this phase.
+The shared basket and checkout services use the current `Sale` and
+`MoneyOff` offers. `BuyXGetY` and offers with a total redemption limit stay
+inactive. The [example code field](../examples/HypnoTech.Demo.Website/Views/Shared/_DiscountCode.cshtml)
+uses the existing cart and checkout view models. They keep one submitted code
+in a session cookie named after the cart cookie with a `-promotion` suffix.
+The cart cookie format is unchanged. Custom clients can pass `PromotionCode`
+on basket, checkout and payment summaries. The quote returns
+`AppliedPromotionCode` and `PromotionCodeMessage` for feedback.
 
 The bundled checkout posts the most recent quote as `ExpectedTotal`. The
 server compares it to the recalculated total before creating a payment.
@@ -162,6 +167,15 @@ omit this field and continue to pay the server-calculated amount.
   and `promotions_RewardProducts`. The example includes both PostgreSQL and
   SQL Server migrations. Back up promotions before reverting these migrations,
   which drop the three tables.
+
+Order lines retain the paid unit price in `RowPrice` and add nullable
+`UnitDiscount`, `PromotionId`, `PromotionName` and `PromotionCode`. Older orders
+have no recorded discount. Apply the example `OrderDiscounts` migrations
+for PostgreSQL and SQL Server before upgrading either host, including when
+promotions are disabled. For MongoDB, upgrade both hosts together. Older
+readers may reject the new fields. Back up discounted orders before reverting
+the SQL columns or removing `unitDiscount`, `promotionId`, `promotionName` and
+`promotionCode` from MongoDB order items.
 
 ## Platform policy
 

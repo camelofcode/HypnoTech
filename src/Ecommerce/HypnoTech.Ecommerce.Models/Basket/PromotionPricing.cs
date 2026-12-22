@@ -67,6 +67,10 @@ namespace HypnoTech.Ecommerce.Models.Basket
             return PriceLines(lines, best.Last);
         }
 
+        internal static HashSet<BasketItemDetails> QualifyingLines(List<BasketItemDetails> lines, Promotion offer) =>
+            lines.Where(line => offer.QualifyingProducts.Any(
+                selection => selection.Matches(line.Product, line.Summary.OptionId))).ToHashSet();
+
         private static Dictionary<BasketItemDetails, List<Choice>> MatchOffers(
             List<BasketItemDetails> lines, Promotion[] offers)
         {
@@ -74,8 +78,7 @@ namespace HypnoTech.Ecommerce.Models.Basket
             for (int index = 0; index < offers.Length; index++)
             {
                 var offer = offers[index];
-                var qualifying = lines.Where(line => offer.QualifyingProducts.Any(
-                    selection => selection.Matches(line.Product, line.Summary.OptionId))).ToHashSet();
+                var qualifying = QualifyingLines(lines, offer);
                 if (qualifying.Sum(line => line.Quantity) < offer.RequiredQuantity ||
                     qualifying.Sum(line => line.RowPrice) < offer.MinimumSpend)
                 {

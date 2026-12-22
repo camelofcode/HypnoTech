@@ -850,6 +850,66 @@ h3 {
   font-size: 0.95rem;
 }
 
+.discount-code {
+  margin-top: 1.2rem;
+}
+
+.discount-code fieldset {
+  display: flex;
+  align-items: end;
+  gap: 0.5rem;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.discount-code form label {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.discount-code input {
+  display: block;
+  margin-top: 0.35rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0 0.75rem;
+  font: inherit;
+  font-weight: 400;
+  border: 1px solid var(--line);
+  background: white;
+}
+
+.discount-code input, .discount-code .button {
+  height: 2.65rem;
+  border-radius: 0.6rem;
+}
+
+.discount-code form .button {
+  flex: none;
+  width: auto;
+  margin: 0;
+  padding: 0 1.1rem;
+}
+
+.discount-code .button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.discount-code [role=status]:not(:empty) {
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.discount-code .text-button {
+  margin-top: 0.45rem;
+}
+
 .product-detail label, .product-detail select {
   display: block;
   width: 100%;

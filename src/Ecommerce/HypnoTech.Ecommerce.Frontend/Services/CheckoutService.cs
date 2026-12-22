@@ -102,6 +102,7 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             var basket = _promotions == null ? pricing.Calculate() : await _promotions.CalculateAsync(pricing, cancellationToken);
             var details = new CheckoutDetails(summary.SpecialDelivery)
             {
+                PromotionCodeMessage = basket.PromotionCodeMessage,
                 Items = basket.Items.OrderBy(item => item.DisplayName).ToList()
             };
             foreach (var item in pricing.Merchandise)

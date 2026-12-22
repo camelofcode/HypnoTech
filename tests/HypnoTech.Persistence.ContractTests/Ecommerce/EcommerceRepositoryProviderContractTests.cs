@@ -286,6 +286,44 @@ public abstract class EcommerceRepositoryProviderContractTests
     }
 
     [Fact]
+    public async Task Order_lines_keep_the_charged_unit_discount_and_code_after_the_offer_is_removed()
+    {
+        await ForEachContextAsync(async context =>
+        {
+            var token = TestContext.Current.CancellationToken;
+            await context.SeedCountriesAsync(
+                [new Country { Code = "GB", DisplayText = "United Kingdom", Region = "UK" }], token);
+            var promotion = new Promotion
+            {
+                Enabled = true, Name = "Subscribers", Code = "THANKS", DiscountAmount = 25m,
+                Type = PromotionType.MoneyOff, QualifyingProducts = [new() { WholeShop = true }]
+            };
+            Assert.Null(await context.PromotionRepository.SavePromotionAsync(promotion, token));
+            var order = CreateOrder("PAY-OFFER");
+            order.Items =
+            [
+                new() { Item = "Print", Quantity = 2, RowPrice = 10.50m, UnitDiscount = 3.50m,
+                    PromotionCode = promotion.Code, PromotionId = promotion.Id, PromotionName = promotion.Name },
+                new() { Item = "Tape", Quantity = 1, RowPrice = 6m }
+            ];
+            await context.OrderRepository.SaveOrderAsync(order, token);
+            await context.PromotionRepository.RemovePromotionAsync(promotion.Id, token);
+            var saved = await context.OrderRepository.GetOrderAsync(order.PaymentId, token);
+            Assert.Equal(7m, saved.Discount);
+            Assert.Equal("THANKS", saved.PromotionCode);
+            var print = Assert.Single(saved.Items, i => i.Item == "Print");
+            Assert.Equal(promotion.Id, print.PromotionId);
+            Assert.Equal("Subscribers", print.PromotionName);
+            Assert.Equal(14m, print.OriginalUnitPrice);
+            Assert.Equal(10.50m, print.RowPrice);
+            var tape = Assert.Single(saved.Items, i => i.Item == "Tape");
+            Assert.Null(tape.PromotionCode);
+            Assert.Null(tape.UnitDiscount);
+            Assert.Equal(6m, tape.OriginalUnitPrice);
+        });
+    }
+
+    [Fact]
     public async Task Only_one_payment_callback_can_complete_a_created_order()
     {
         await ForEachContextAsync(async context =>

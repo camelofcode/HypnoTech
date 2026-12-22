@@ -20,11 +20,35 @@
                 <ul class="list-group">
                     @foreach (var item in Model.Items)
                     {
-                        <li class="list-group-item list-group-item-dark"><strong>@(item.Quantity) x</strong> @item.Item</li>
+                        <li class="list-group-item list-group-item-dark">
+                            <strong>@item.Quantity ×</strong> @item.Item
+                            @if (item.UnitDiscount > 0)
+                            {
+                                <s>@item.OriginalUnitPrice.ToString("C", culture)</s>
+                            }
+                            @item.RowPriceDisplay each
+                            @if (!string.IsNullOrWhiteSpace(item.PromotionName))
+                            {
+                                <small class="d-block">@item.PromotionName</small>
+                            }
+                        </li>
                     }
                 </ul>
             </td>
         </tr>
+        @if (Model.Discount > 0)
+        {
+            <tr>
+                <td class="bg-light"><strong>Discount</strong></td>
+                <td class="text-right">
+                    @if (!string.IsNullOrEmpty(Model.PromotionCode))
+                    {
+                        <span>Code @Model.PromotionCode · </span>
+                    }
+                    @Model.DiscountDisplay included in subtotal
+                </td>
+            </tr>
+        }
         <tr>
             <td class="bg-light"><strong>Subtotal</strong></td>
             <td>

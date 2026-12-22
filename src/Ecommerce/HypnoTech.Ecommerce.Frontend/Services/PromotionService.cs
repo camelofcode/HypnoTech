@@ -22,7 +22,7 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             {
                 return pricing.Calculate();
             }
-            return pricing.Calculate(await GetSalesAsync(cancellationToken));
+            return pricing.Calculate(await GetPromotionsAsync(cancellationToken));
         }
 
         public async Task<IReadOnlyList<BasketItemDetails>> GetProductPricesAsync(
@@ -30,7 +30,8 @@ namespace HypnoTech.Ecommerce.Frontend.Services
         {
             // Share the catalogue query across cards in this request. Each variant is a separate
             // one-item basket, so other variants cannot accidentally satisfy a quantity threshold.
-            _catalogueSales ??= await GetSalesAsync(cancellationToken);
+            _catalogueSales ??= (await GetPromotionsAsync(cancellationToken))
+                .Where(p => p.Type == PromotionType.Sale && string.IsNullOrWhiteSpace(p.Code)).ToArray();
             var optionIds = (product.Options ?? []).Select(option => option.Id).DefaultIfEmpty();
             var prices = new List<BasketItemDetails>();
             foreach (var optionId in optionIds)
@@ -42,7 +43,7 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             return prices;
         }
 
-        private async Task<Promotion[]> GetSalesAsync(CancellationToken cancellationToken)
+        private async Task<Promotion[]> GetPromotionsAsync(CancellationToken cancellationToken)
         {
             if (!options.Value.PromotionsEnabled)
             {
@@ -55,8 +56,8 @@ namespace HypnoTech.Ecommerce.Frontend.Services
 
             var promotions = await repository.GetPromotionsAsync(cancellationToken);
             // Capped offers need redemption reservations before they can be honoured.
-            return promotions.Where(p => p.Type == PromotionType.Sale &&
-                string.IsNullOrWhiteSpace(p.Code) && p.MaximumTotalUses == null).ToArray();
+            return promotions.Where(p => (p.Type is PromotionType.Sale or PromotionType.MoneyOff) &&
+                p.MaximumTotalUses == null).ToArray();
         }
     }
 }

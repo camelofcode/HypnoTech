@@ -1,0 +1,17 @@
+@inject Microsoft.Extensions.Options.IOptions<HypnoTech.Ecommerce.Frontend.ECommerceOptions> Ecommerce
+@if (Ecommerce.Value.PromotionsEnabled)
+{
+    <div class="discount-code" data-bind="visible: items().length, with: promotion" style="display:none">
+        <form data-bind="submit: apply">
+            <fieldset data-bind="disable: $parent.processing && $parent.processing()">
+                <label>
+                    Discount code
+                    <input type="text" autocomplete="off" spellcheck="false" data-bind="textInput: entry" />
+                </label>
+                <button type="submit" class="button button-primary" data-bind="disable: !entry().trim()">Apply</button>
+            </fieldset>
+        </form>
+        <div role="status" data-bind="text: message, css: { 'sale-saving': applied }"></div>
+        <button type="button" class="text-button" data-bind="visible: submitted, click: remove, disable: $parent.processing && $parent.processing()">Remove code</button>
+    </div>
+}

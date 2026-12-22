@@ -832,10 +832,23 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
                                 .IsRequired()
                                 .HasColumnType("nvarchar(450)");
 
+                            b1.Property<string>("PromotionCode")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("PromotionId")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("PromotionName")
+                                .HasColumnType("nvarchar(max)");
+
                             b1.Property<int>("Quantity")
                                 .HasColumnType("int");
 
                             b1.Property<decimal>("RowPrice")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("decimal(18,2)");
+
+                            b1.Property<decimal?>("UnitDiscount")
                                 .HasPrecision(18, 2)
                                 .HasColumnType("decimal(18,2)");
 

@@ -34,6 +34,7 @@ function CheckoutViewModel(countries) {
 
     //Cart
     self.items = ko.observableArray([]);
+    self.promotion = new PromotionCodeViewModel();
     self.subTotal = ko.observable(0);
     self.discount = ko.observable(0);
     self.formattedDiscount = ko.pureComputed(function () {
@@ -94,12 +95,14 @@ function CheckoutViewModel(countries) {
         }
         var cart = readCartFromCookie();
         var hasCountry = !!self.countryCode();
+        var promotionCode = self.promotion.read();
         if (cart && cart.length) {
             self.calculating(true);
             quoteRequest = ajax.post(hasCountry ? "/Checkout/GetDetails" : "/Basket/GetDetails",
                 {
                     specialDelivery: self.specialDelivery(),
                     countryCode: self.countryCode(),
+                    promotionCode: promotionCode,
                     items: cart
                 }).done(function (data) {
                     if (!data) {
@@ -113,6 +116,7 @@ function CheckoutViewModel(countries) {
 
                     self.subTotal(data.subTotal);
                     self.discount(data.discount || 0);
+                    self.promotion.update(data);
                     updateDelivery(hasCountry ? data : null);
             }).always(function () {
                 self.calculating(false);
@@ -157,6 +161,7 @@ function CheckoutViewModel(countries) {
         ajax.post(url, {
             summary: {
                 expectedTotal: self.total(),
+                promotionCode: self.promotion.submitted(),
                 specialDelivery: self.specialDelivery(),
                 countryCode: self.countryCode(),
                 items: cart

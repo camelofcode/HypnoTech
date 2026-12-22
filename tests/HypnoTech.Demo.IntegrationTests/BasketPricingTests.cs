@@ -164,17 +164,67 @@ public sealed class BasketPricingTests
         };
         var summary = Basket("album", "live");
         summary.PromotionCode = " thankyou5 ";
-        Assert.Equal(0m, new BasketPricing(summary, Catalogue()).Calculate([code], Now).Discount);
+        var below = new BasketPricing(summary, Catalogue()).Calculate([code], Now);
+        Assert.Equal(0m, below.Discount);
+        Assert.Null(below.AppliedPromotionCode);
+        Assert.Contains("£3.00", below.PromotionCodeMessage);
         summary.Items.Add(new() { MerchId = "ep" });
         var pricing = new BasketPricing(summary, Catalogue());
-        Assert.Equal(5m, pricing.Calculate([code], Now).Discount);
+        var applied = pricing.Calculate([code], Now);
+        Assert.Equal(5m, applied.Discount);
+        Assert.Equal("THANKYOU5", applied.AppliedPromotionCode);
+        Assert.Contains("£5.00", applied.PromotionCodeMessage);
         var tied = pricing.Calculate([code, Discovery()], Now);
         Assert.Equal(5m, tied.Discount);
+        Assert.Null(tied.AppliedPromotionCode);
+        Assert.Contains("automatic", tied.PromotionCodeMessage);
         Assert.Equal("discovery", Assert.Single(tied.Items, i => i.Discount > 0).PromotionId);
         code.DiscountAmount = 50m;
         Assert.Equal(0m, pricing.Calculate([code], Now).SubTotal);
         summary.PromotionCode = "OTHER";
         Assert.Equal(30m, new BasketPricing(summary, Catalogue()).Calculate([code], Now).SubTotal);
+    }
+
+    [Fact]
+    public void A_percentage_code_can_combine_with_a_sale_on_other_units_but_only_one_code_offer_wins()
+    {
+        var sale = new Promotion
+        {
+            Id = "album", Name = "Album sale", Enabled = true, DiscountAmount = 50m,
+            QualifyingProducts = [new() { MerchId = "album" }]
+        };
+        var code = new Promotion
+        {
+            Id = "members", Enabled = true, Code = "MEMBERS", Type = PromotionType.MoneyOff,
+            QualifyingProducts = [new() { MerchId = "live" }], DiscountAmount = 25m, RequiredQuantity = 2
+        };
+        var other = new Promotion
+        {
+            Id = "ep", Enabled = true, Code = "members", DiscountAmount = 10m,
+            QualifyingProducts = [new() { MerchId = "ep" }]
+        };
+        var basket = Basket("album", "ep");
+        basket.PromotionCode = " members ";
+        var unrelated = new BasketPricing(basket, Catalogue()).Calculate([sale, code], Now);
+        Assert.Contains("eligible", unrelated.PromotionCodeMessage);
+        basket.Items.Add(new() { MerchId = "live" });
+        var missing = new BasketPricing(basket, Catalogue()).Calculate([sale, code], Now);
+        Assert.Contains("1 more", missing.PromotionCodeMessage);
+        basket.Items.Add(new() { MerchId = "live" });
+        var pricing = new BasketPricing(basket, Catalogue());
+        var applied = pricing.Calculate([sale, code, other], Now);
+        Assert.Equal(11m, applied.Discount);
+        Assert.Equal("MEMBERS", applied.AppliedPromotionCode);
+        Assert.Contains("£5.00", applied.PromotionCodeMessage);
+        Assert.Null(Assert.Single(applied.Items, line => line.PromotionId == "album").PromotionCode);
+        Assert.Equal("MEMBERS", Assert.Single(applied.Items, line => line.PromotionId == "members").PromotionCode);
+        code.EndsAt = Now;
+        var expired = pricing.Calculate([sale, code], Now);
+        Assert.Equal(6m, expired.Discount);
+        Assert.Null(expired.AppliedPromotionCode);
+        Assert.Contains("invalid", expired.PromotionCodeMessage);
+        basket.PromotionCode = null;
+        Assert.Null(new BasketPricing(basket, Catalogue()).Calculate([code, other], Now).PromotionCodeMessage);
     }
 
     [Fact]

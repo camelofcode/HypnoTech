@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using HypnoTech.Common.Models.Settings;
 using HypnoTech.Ecommerce.Dal.Repositories;
+using HypnoTech.Ecommerce.Frontend.Extensions;
 using HypnoTech.Ecommerce.Frontend.Models;
 using HypnoTech.Ecommerce.Frontend.Services.Interfaces;
 using HypnoTech.Ecommerce.Models;
@@ -107,10 +108,7 @@ namespace HypnoTech.Ecommerce.Frontend.Services
                     SubTotal = details.SubTotal,
                     Total = details.Total,
                     DownloadCodeIds = details.DownloadCodeIds,
-                    Items = details.Items.Select(item => new OrderItem
-                    {
-                        Item = item.DisplayName, Quantity = item.Quantity, RowPrice = item.UnitPrice
-                    }).ToList()
+                    Items = details.ToOrderItems()
                 }
             };
         }

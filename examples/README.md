@@ -209,11 +209,11 @@ scheduled period. New offers start disabled.
   as the qualifying item and Listening room field notes as the reward. Set
   the discount to 50% and the maximum uses per order to one.
 
-Lantern House enables automatic **Sale** promotions with
-`Ecommerce:PromotionsEnabled` in Website. Tick **Enabled**, leave the code and
-maximum total uses blank, and save. The start time is inclusive and the end
-time is exclusive. Codes, money off, buy X get Y and offers with a total use
-limit can be configured but do not apply at checkout yet.
+Lantern House enables **Sale** and **Money off** with
+`Ecommerce:PromotionsEnabled` in Website. Tick **Enabled** and leave maximum
+total uses blank. The start time is inclusive and the end time is exclusive.
+Buy X get Y and offers with a total use limit can be configured but do not
+apply at checkout yet.
 
 To try a variant sale, choose **Lantern House risograph · Indigo** under
 **Qualifying items**, set a 20% discount and limit the sale to one use per order.
@@ -222,10 +222,29 @@ Amber (£14) and Indigo (£11.20) on the product page. Add two Indigo prints to
 see separate full-price and discounted lines. Standard UK delivery is £4.50
 for the pair and the total is £29.70.
 
-Product prices show what one copy costs. Quantity and spend thresholds are
-checked against the basket, which chooses the best eligible savings. If the
-total changes after the delivery quote, checkout refreshes the prices and
-asks the buyer to review them before starting either payment method.
+Product pages show automatic sale prices for a single copy. The basket
+checks quantity and spend thresholds. If the total changes after the
+delivery quote, checkout refreshes the prices and asks the buyer to
+review them before starting either payment method.
+
+### Try a discount code
+
+Enable the `THANKYOU5` promotion above. Add an Amber print, type `thankyou5`
+in the basket drawer and select **Apply**. The message shows that £11 more
+in eligible merchandise is needed. Select **Review demo checkout**, choose
+the UK and increase the quantity to two. The £5 discount brings the
+merchandise subtotal to £23. Standard delivery brings the total to £27.50.
+
+Enter one code at a time in the drawer, basket page or checkout. Codes
+ignore case and surrounding spaces. **Remove code** or emptying the basket
+clears the entry. At each change, the basket chooses the best combination
+of offers. A copy can only participate in one offer. If automatic savings
+match or beat the code, the shopper sees why the code was skipped.
+
+**Sale** discounts each qualifying copy, subject to the per-order limit.
+A **Money off** fixed discount applies once and cannot exceed the qualifying
+subtotal. A percentage applies to each eligible copy. The saved order and
+both confirmation emails show the applied savings even if the offer changes.
 
 ## Payment settings
 
