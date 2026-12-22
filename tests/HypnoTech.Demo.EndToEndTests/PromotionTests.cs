@@ -91,6 +91,77 @@ public sealed class PromotionTests(DemoEndToEndFixture fixture) : DemoPageTest(f
             await DeleteAsync(page, saved);
         });
 
+    [Fact]
+    public Task Automatic_sale_tracks_the_selected_variant_and_reprices_at_checkout() =>
+        RunJourneyAsync(nameof(Automatic_sale_tracks_the_selected_variant_and_reprices_at_checkout), async page =>
+        {
+            await LoginAsync(page);
+            await page.GotoAsync($"{Fixture.AdminUrl}/Settings/Promotions");
+            var add = page.Locator("details").Filter(new() { HasText = "Add Promotion" });
+            await add.Locator("summary").ClickAsync();
+            await add.GetByLabel("Promotion name").FillAsync("Indigo weekend");
+            await add.GetByLabel("Enabled").CheckAsync();
+            await add.GetByLabel("Starts").FillAsync("2020-01-01T09:00");
+            await add.GetByLabel("Ends").FillAsync("2099-01-01T09:00");
+            await add.GetByLabel("Qualifying items").SelectOptionAsync("selected");
+            await add.Locator(".qualifying-products").GetByLabel("Lantern House risograph · Indigo").CheckAsync();
+            await add.GetByLabel("Discount value").FillAsync("20");
+            await add.GetByLabel("Maximum uses per order").FillAsync("1");
+            await add.GetByText("Save").ClickAsync();
+            var saved = page.Locator("details").Filter(new() { HasText = "Indigo weekend" });
+            await Expect(saved.Locator("summary")).ToContainTextAsync("Enabled");
+
+            var shop = await page.Context.NewPageAsync();
+            await shop.GotoAsync(Fixture.WebsiteUrl);
+            var print = shop.Locator(".product-card").Filter(new() { HasText = "Lantern House risograph" });
+            await Expect(print).ToContainTextAsync("From £11.20");
+            await shop.GetByRole(AriaRole.Link, new() { Name = "Shop", Exact = true }).ClickAsync();
+            await Expect(shop.GetByTestId("shop-list")).ToBeVisibleAsync();
+            await Expect(print).ToContainTextAsync("Indigo weekend");
+            await Expect(print.Locator("s")).ToHaveTextAsync("£14.00");
+            await print.GetByRole(AriaRole.Link).ClickAsync();
+            var option = shop.GetByLabel("Choose an option");
+            await option.SelectOptionAsync(new SelectOptionValue { Label = "Amber" });
+            var price = shop.Locator(".product-price");
+            await Expect(price).ToHaveTextAsync("£14.00", new() { UseInnerText = true });
+            await option.SelectOptionAsync(new SelectOptionValue { Label = "Indigo" });
+            await Expect(price).ToContainTextAsync("£11.20", new() { UseInnerText = true });
+            await Expect(price).ToContainTextAsync("Indigo weekend", new() { UseInnerText = true });
+
+            await shop.GetByRole(AriaRole.Button, new() { Name = "Add to basket", Exact = true }).ClickAsync();
+            var drawer = shop.GetByTestId("persistent-basket");
+            await Expect(drawer).ToContainTextAsync("Indigo weekend");
+            await Expect(drawer).ToContainTextAsync("£2.80");
+            await Expect(drawer.Locator(".drawer-cart-summary")).ToContainTextAsync("£11.20");
+            await shop.GotoAsync($"{Fixture.WebsiteUrl}/Cart");
+            var cart = shop.GetByTestId("cart-page");
+            await Expect(cart).ToContainTextAsync("Indigo weekend");
+            await Expect(cart).ToContainTextAsync("£11.20");
+            await cart.GetByText("Review demo checkout").ClickAsync();
+            await shop.GetByLabel("Delivery country").SelectOptionAsync("GB");
+            var total = shop.Locator(".order-summary .total dd");
+            await Expect(total).ToHaveTextAsync("£14.70");
+            await shop.GetByLabel("Increase quantity").ClickAsync();
+            await Expect(total).ToHaveTextAsync("£29.70");
+            await Expect(shop.Locator(".checkout-row")).ToHaveCountAsync(2);
+            await Expect(shop.Locator(".order-summary")).ToContainTextAsync("£2.80");
+            await shop.Locator(".checkout-row").Filter(new() { HasText = "Indigo weekend" }).GetByText("Remove").ClickAsync();
+            await Expect(total).ToHaveTextAsync("£14.70");
+
+            await saved.Locator("summary").ClickAsync();
+            await saved.GetByLabel("Ends").FillAsync("2020-01-02T09:00");
+            await saved.GetByText("Save").ClickAsync();
+            await Expect(saved.Locator("summary")).ToContainTextAsync("Expired");
+            await shop.GetByLabel("Increase quantity").ClickAsync();
+            await Expect(total).ToHaveTextAsync("£32.50");
+            await Expect(shop.Locator("#checkout")).Not.ToContainTextAsync("Indigo weekend");
+            await shop.GotoAsync($"{Fixture.WebsiteUrl}/Shop");
+            await Expect(print).Not.ToContainTextAsync("Indigo weekend");
+            await Expect(print).ToContainTextAsync("£14.00");
+            await saved.Locator("summary").ClickAsync();
+            await DeleteAsync(page, saved);
+        });
+
     private static async Task DeleteAsync(IPage page, ILocator saved)
     {
         await saved.GetByText("Delete").ClickAsync();

@@ -100,7 +100,7 @@ public sealed class PayPalServiceTests
         Assert.Contains("/v1/payments/payment/PAY-SYNTHETIC/execute", api.RequestPaths);
     }
 
-    private static PayPalService CreateService(string baseUrl)
+    internal static PayPalService CreateService(string baseUrl)
     {
         var config = new Config
         {
@@ -191,7 +191,7 @@ public sealed class PayPalServiceTests
         }
     }
 
-    private sealed class PayPalApiStub : IAsyncDisposable
+    internal sealed class PayPalApiStub : IAsyncDisposable
     {
         private readonly WebApplication _application;
 

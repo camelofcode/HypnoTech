@@ -18,7 +18,14 @@
             <p data-bind="visible: items().length === 0">Your basket is empty.</p>
             <div data-bind="foreach: items">
                 <div class="cart-row checkout-row">
-                    <div><strong data-bind="text: displayName"></strong><span data-bind="text: formattedRowPrice"></span></div>
+                    <div>
+                        <strong data-bind="text: displayName"></strong>
+                        <small class="sale-saving" data-bind="visible: discount, text: promotionName"></small>
+                        <span>
+                            <s data-bind="visible: discount, text: formattedOriginalRowPrice"></s>
+                            <b data-bind="text: formattedRowPrice"></b>
+                        </span>
+                    </div>
                     <div class="quantity-controls">
                         <button type="button" data-bind="click: $parent.decreaseQuantity" aria-label="Reduce quantity">−</button>
                         <span data-bind="text: quantity"></span>
@@ -51,6 +58,7 @@
             <select id="checkout-delivery" data-bind="disable: processing() || calculating(), options: deliveryOptions, optionsText: 'text', optionsValue: 'value', value: specialDelivery"></select>
         </div>
         <dl>
+            <div class="sale-saving" data-bind="visible: discount"><dt>You save</dt><dd data-bind="text: formattedDiscount"></dd></div>
             <div><dt>Items</dt><dd data-bind="text: formattedSubtotal">£0.00</dd></div>
             <div data-bind="visible: showPostage"><dt>Postage</dt><dd data-bind="text: formattedPostage">£0.00</dd></div>
             <div data-bind="visible: showPostage() && specialDelivery()"><dt>Tracked upgrade</dt><dd data-bind="text: formattedTrackingSurcharge"></dd></div>

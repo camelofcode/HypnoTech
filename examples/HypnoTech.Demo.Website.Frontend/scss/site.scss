@@ -99,9 +99,10 @@ h3 { font-size: 1.65rem; }
 .drawer-heading button { padding: .55rem .8rem; border: 1px solid var(--ink); border-radius: 999px; background: transparent; cursor: pointer; }
 .drawer-cart-items { max-height: 45vh; overflow: auto; }
 .drawer-cart-row { display: grid; grid-template-columns: 1fr auto; gap: 1rem; padding: 1rem 0; border-bottom: 1px solid var(--line); }
-.drawer-cart-row span { display: block; color: rgba(29,32,34,.65); font-size: .86rem; }
-.drawer-cart-row > div:last-child { text-align: right; }
-.drawer-cart-row .text-button { display: block; margin-left: auto; }
+.drawer-cart-row > div > span { display: block; color: rgba(29,32,34,.65); font-size: .86rem; }
+.cart-line-price { text-align: right; }
+.cart-line-price .text-button { display: block; margin-left: auto; }
+.cart-line-price s, .checkout-row s { opacity: .7; font-size: .9em; }
 .drawer-cart-summary { display: flex; justify-content: space-between; gap: 1rem; padding: 1rem 0; font-size: 1.1rem; }
 .persistent-cart .button { width: 100%; text-align: center; }
 .audio-now-playing { display: grid; grid-template-columns: 7rem 1fr; gap: 1.1rem; align-items: center; }
@@ -139,6 +140,12 @@ h3 { font-size: 1.65rem; }
 .product-detail { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(2rem, 7vw, 7rem); align-items: center; }
 .product-detail > img { width: 100%; border-radius: var(--radius); box-shadow: var(--shadow); }
 .product-price { font-family: Georgia, serif; font-size: 2rem; }
+.card-price { margin-bottom: 0; }
+.product-price s, .card-price s { margin-left: .25em; font-size: .85em; opacity: .7; }
+.sale-label { display: inline-block; margin-left: .4rem; padding: .22rem .65rem; background: var(--mint); color: var(--ink); border-radius: .6rem; font: 700 .85rem/1.4 system-ui, sans-serif; vertical-align: middle; overflow-wrap: anywhere; }
+.sale-saving { display: block; color: var(--indigo); font-weight: 700; overflow-wrap: anywhere; }
+.drawer-cart-summary .sale-saving { font-size: .85rem; }
+.order-summary .sale-saving { font-size: .95rem; }
 .product-detail label, .product-detail select { display: block; width: 100%; margin-bottom: .7rem; }
 .product-detail select, .order-summary select { padding: .8rem; border: 1px solid var(--line); border-radius: .6rem; background: white; }
 .product-detail .button { margin-top: 1rem; }
@@ -147,7 +154,7 @@ h3 { font-size: 1.65rem; }
 
 .cart-layout { display: grid; grid-template-columns: 1.3fr .7fr; gap: clamp(2rem, 7vw, 7rem); align-items: start; }
 .cart-row { display: grid; grid-template-columns: 1fr auto; gap: 1rem; padding: 1rem 0; border-bottom: 1px solid var(--line); }
-.cart-row span { display: block; color: rgba(29,32,34,.65); font-size: .86rem; }
+.cart-row > div > span { display: block; color: rgba(29,32,34,.65); font-size: .86rem; }
 .order-summary { position: sticky; top: 1rem; padding: 1.5rem; background: var(--cream); border-radius: var(--radius); box-shadow: var(--shadow); }
 .order-summary label, .order-summary select { display: block; width: 100%; margin-bottom: .8rem; }
 .checkbox-label { display: flex !important; gap: .5rem; align-items: center; }

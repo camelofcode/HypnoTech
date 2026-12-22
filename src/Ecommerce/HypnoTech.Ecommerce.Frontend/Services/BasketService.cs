@@ -9,6 +9,13 @@ namespace HypnoTech.Ecommerce.Frontend.Services
     public class BasketService : IBasketService
     {
         private readonly IMerchRepository _merchRepository;
+        private readonly IPromotionService _promotions;
+
+        public BasketService(IMerchRepository merchRepository, IPromotionService promotions)
+            : this(merchRepository)
+        {
+            _promotions = promotions;
+        }
 
         public BasketService(IMerchRepository merchRepository)
         {
@@ -20,7 +27,8 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             CancellationToken cancellationToken = default)
         {
             var merchItems = await _merchRepository.GetMerchFlattenedAsync(cancellationToken);
-            return new BasketPricing(summary, merchItems).Calculate();
+            var pricing = new BasketPricing(summary, merchItems);
+            return _promotions == null ? pricing.Calculate() : await _promotions.CalculateAsync(pricing, cancellationToken);
         }
     }
 }

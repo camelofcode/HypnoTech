@@ -142,6 +142,20 @@ role. Add a `Promotions` entry with that role to `Cms:SettingsPages` and grant
 the role to the appropriate users. Both ecommerce persistence registrations
 provide `IPromotionRepository`. No offers are seeded.
 
+Website hosts opt in to automatic sales with `Ecommerce:PromotionsEnabled`.
+The default is false. With the option enabled, register the promotion
+repository and apply the relational migrations before serving requests.
+`AddEcommerce` registers [IPromotionService](../src/Ecommerce/HypnoTech.Ecommerce.Frontend/Services/Interfaces/IPromotionService.cs).
+Use `GetProductPricesAsync` for the price of a single copy of each option.
+The shared basket and checkout services reprice all units against current
+sales. An offer with a code, a total use limit, or a type other than
+`Sale` stays inactive in this phase.
+
+The bundled checkout posts the most recent quote as `ExpectedTotal`. The
+server compares it to the recalculated total before creating a payment.
+A mismatch prompts the buyer to review the new quote. Older clients may
+omit this field and continue to pay the server-calculated amount.
+
 - MongoDB stores each offer and its two product selections in a new
   `promotions` collection. Earlier versions ignore it.
 - EF Core hosts need a migration for `promotions`, `promotions_QualifyingProducts`

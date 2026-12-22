@@ -26,6 +26,18 @@ namespace HypnoTech.Ecommerce.Frontend.Services
         private readonly IConfigAdminRepository _config;
         private readonly IStripeService _stripeService;
         private readonly CheckoutConfiguration _checkoutConfiguration;
+        private readonly IPromotionService _promotions;
+
+        public CheckoutService(IMerchRepository merchRepository, ICountryRepository countryRepository,
+            IPostageProfileRepository postageProfileRepository, IPayPalService payPalService,
+            IOrderRepository orderRepository, IEmailService emailService,
+            IDownloadCodeRepository downloadCodeRepository, IConfigAdminRepository config,
+            IStripeService stripeService, CheckoutConfiguration checkoutConfiguration, IPromotionService promotions)
+            : this(merchRepository, countryRepository, postageProfileRepository, payPalService,
+                orderRepository, emailService, downloadCodeRepository, config, stripeService, checkoutConfiguration)
+        {
+            _promotions = promotions;
+        }
 
         public CheckoutService(IMerchRepository merchRepository, ICountryRepository countryRepository,
             IPostageProfileRepository postageProfileRepository, IPayPalService payPalService,
@@ -87,7 +99,7 @@ namespace HypnoTech.Ecommerce.Frontend.Services
                 return null;
             }
 
-            var basket = pricing.Calculate();
+            var basket = _promotions == null ? pricing.Calculate() : await _promotions.CalculateAsync(pricing, cancellationToken);
             var details = new CheckoutDetails(summary.SpecialDelivery)
             {
                 Items = basket.Items.OrderBy(item => item.DisplayName).ToList()
@@ -105,19 +117,28 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             return details;
         }
 
-        private async Task<CheckoutDetails> PaymentDetailsAsync(
+        private async Task<(CheckoutDetails Details, string Error)> PaymentDetailsAsync(
             CheckoutSummary summary, PostageAddress address, CancellationToken cancellationToken)
         {
+            const string invalid = "Please check your basket and delivery address.";
             if (address == null || summary?.Items is not { Count: > 0 } ||
                 string.IsNullOrWhiteSpace(address.Name) ||
                 string.IsNullOrWhiteSpace(address.Address1) || string.IsNullOrWhiteSpace(address.Town) ||
                 string.IsNullOrWhiteSpace(address.Region) || string.IsNullOrWhiteSpace(address.CountryCode) ||
                 address.CountryCode != summary.CountryCode)
             {
-                return null;
+                return (null, invalid);
             }
             var details = await CalculateAsync(summary, true, cancellationToken);
-            return details?.Total > 0 && details.Tracked == summary.SpecialDelivery ? details : null;
+            if (details == null || details.Total <= 0 || details.Tracked != summary.SpecialDelivery)
+            {
+                return (null, invalid);
+            }
+            if (summary.ExpectedTotal.HasValue && summary.ExpectedTotal.Value != details.Total)
+            {
+                return (null, "The total has changed. Please review your updated basket before paying.");
+            }
+            return (details, null);
         }
 
         public async Task<PaypalCreateResponse> PayAsync(
@@ -125,10 +146,10 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             PostageAddress address,
             CancellationToken cancellationToken = default)
         {
-            var details = await PaymentDetailsAsync(summary, address, cancellationToken);
-            if (details == null)
+            var (details, error) = await PaymentDetailsAsync(summary, address, cancellationToken);
+            if (error != null)
             {
-                return PaypalCreateResponse.Invalid("Please check your basket and delivery address.");
+                return PaypalCreateResponse.Invalid(error);
             }
             var payPalResponse = await _payPalService.CreatePaymentAsync(
                 details,
@@ -151,10 +172,10 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             {
                 return StripeCreateResponse.Invalid("Stripe checkout is unavailable.");
             }
-            var details = await PaymentDetailsAsync(summary, address, cancellationToken);
-            if (details == null)
+            var (details, error) = await PaymentDetailsAsync(summary, address, cancellationToken);
+            if (error != null)
             {
-                return StripeCreateResponse.Invalid("Please check your basket and delivery address.");
+                return StripeCreateResponse.Invalid(error);
             }
             if (!string.IsNullOrWhiteSpace(stripe.AllowedShippingCountries) &&
                 !stripe.AllowedShippingCountries.Split(',', StringSplitOptions.TrimEntries)

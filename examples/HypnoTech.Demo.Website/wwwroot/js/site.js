@@ -62,6 +62,13 @@
 
     basketDrawer?.querySelector("[data-cart-close]")?.addEventListener("click", () => setBasketOpen(false));
 
+    document.addEventListener("change", event => {
+        if (event.target.id !== "product-option") return;
+        document.querySelectorAll("[data-option-price]").forEach(price => {
+            price.hidden = price.dataset.optionPrice !== event.target.value;
+        });
+    });
+
     document.addEventListener("click", event => {
         const addToCart = event.target.closest(".js-add-to-cart");
         if (addToCart) {

@@ -8,13 +8,18 @@ using System.Threading.Tasks;
 using HypnoTech.Demo.Admin;
 using HypnoTech.Demo.Models;
 using HypnoTech.Demo.Website.Services;
+using HypnoTech.Ecommerce.Dal.Repositories;
+using HypnoTech.Ecommerce.Frontend;
+using HypnoTech.Ecommerce.Frontend.Services;
 using HypnoTech.Ecommerce.Frontend.Services.Interfaces;
+using HypnoTech.Ecommerce.Models;
 using HypnoTech.Ecommerce.Models.Basket;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using Xunit;
@@ -241,6 +246,78 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
         Assert.Equal(7.50m, checkout.Postage);
         Assert.Equal(4m, checkout.SpecialDeliveryCost);
         Assert.Equal(60m, checkout.Total);
+
+        var promotions = services.GetRequiredService<IPromotionRepository>();
+        var indigo = summary.Items[1].OptionId;
+        var now = DateTimeOffset.UtcNow;
+        var sale = new Promotion
+        {
+            Name = "Indigo sale", Enabled = true, DiscountAmount = 20m,
+            StartsAt = now.AddDays(-1), EndsAt = now.AddDays(1),
+            QualifyingProducts = [new() { MerchId = print, OptionId = indigo }],
+            MaximumUsesPerOrder = 1
+        };
+        Assert.Null(await promotions.SavePromotionAsync(sale, token));
+        var other = new Promotion
+        {
+            Name = "Shop sale", Enabled = true, DiscountType = DiscountType.FixedAmount, DiscountAmount = 1m,
+            QualifyingProducts = [new() { WholeShop = true }]
+        };
+        Assert.Null(await promotions.SavePromotionAsync(other, token));
+
+        // These offers must not affect an automatic sale, even if a caller supplies a code.
+        summary.PromotionCode = "SECRET";
+        foreach (var excluded in new Promotion[]
+        {
+            new() { StartsAt = now.AddDays(2) },
+            new() { EndsAt = now.AddDays(-2) },
+            new() { Code = "SECRET" },
+            new() { MaximumTotalUses = 2 },
+            new() { Type = PromotionType.MoneyOff },
+            new() { Type = PromotionType.BuyXGetY, RewardProducts = [new() { WholeShop = true }] }
+        })
+        {
+            excluded.Name = "Excluded";
+            excluded.Enabled = true;
+            excluded.DiscountAmount = 90m;
+            excluded.QualifyingProducts = [new() { WholeShop = true }];
+            Assert.Null(await promotions.SavePromotionAsync(excluded, token));
+        }
+
+        basket = await services.GetRequiredService<IBasketService>().GetDetailsAsync(summary, token);
+        checkout = await services.GetRequiredService<ICheckoutService>().GetCheckoutDetailsAsync(summary, token);
+        Assert.Equal(48.50m, basket.OriginalSubTotal);
+        Assert.Equal(5.80m, basket.Discount);
+        Assert.Equal(42.70m, basket.SubTotal);
+        Assert.Equal(4, basket.Items.Count);
+        Assert.Equal(11.20m, Assert.Single(basket.Items, i => i.PromotionId == sale.Id).UnitPrice);
+        Assert.Equal(basket.SubTotal, checkout.SubTotal);
+        Assert.Equal(basket.Discount, checkout.Discount);
+        Assert.Equal(7.50m, checkout.Postage);
+        Assert.Equal(4m, checkout.SpecialDeliveryCost);
+        Assert.Equal(54.20m, checkout.Total);
+
+        var disabled = new PromotionService(Options.Create(new ECommerceOptions()), promotions);
+        var merch = services.GetRequiredService<IMerchRepository>();
+        var catalogue = await merch.GetMerchFlattenedAsync(token);
+        var fullPrice = await disabled.CalculateAsync(new BasketPricing(summary, catalogue), token);
+        Assert.Equal(48.50m, fullPrice.SubTotal);
+        var product = catalogue.Single(p => p.Id == print);
+        Assert.All(await disabled.GetProductPricesAsync(product, token), item => Assert.Equal(14m, item.UnitPrice));
+
+        sale.RequiredQuantity = 2;
+        sale.MaximumUsesPerOrder = 2;
+        Assert.Null(await promotions.SavePromotionAsync(sale, token));
+        var pricing = services.GetRequiredService<IPromotionService>();
+        var cards = await pricing.GetProductPricesAsync(product, token);
+        Assert.All(cards, item => Assert.Equal(13m, item.UnitPrice));
+        var qualified = await pricing.CalculateAsync(new BasketPricing(summary, catalogue), token);
+        Assert.Equal(7.60m, qualified.Discount);
+
+        foreach (var promotion in await promotions.GetPromotionsAsync(token))
+        {
+            await promotions.RemovePromotionAsync(promotion.Id, token);
+        }
     }
 
     [Theory]

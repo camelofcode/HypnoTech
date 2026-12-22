@@ -11,7 +11,7 @@
 }
 <div class="container">
     <h1 class="mb-3">Promotions</h1>
-    <p>Set up sales, money off and buy X get Y offers. Saved offers do not affect storefront prices yet.</p>
+    <p>Stores with promotions enabled apply automatic sales during the selected dates. Codes, money off, buy X get Y and offers with a total use limit are saved for later.</p>
     @if (Model.Error != null && !adding && !Model.Promotions.Any(p => p.Id == Model.Editing.Id))
     {
         <div class="alert alert-danger" role="alert">@Model.Error</div>

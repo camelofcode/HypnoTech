@@ -1,0 +1,62 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using HypnoTech.Ecommerce.Dal.Repositories;
+using HypnoTech.Ecommerce.Frontend.Services.Interfaces;
+using HypnoTech.Ecommerce.Models;
+using HypnoTech.Ecommerce.Models.Basket;
+using Microsoft.Extensions.Options;
+
+namespace HypnoTech.Ecommerce.Frontend.Services
+{
+    public class PromotionService(IOptions<ECommerceOptions> options, IPromotionRepository repository = null)
+        : IPromotionService
+    {
+        private Promotion[] _catalogueSales;
+
+        public async Task<BasketDetails> CalculateAsync(BasketPricing pricing, CancellationToken cancellationToken = default)
+        {
+            if (!pricing.Merchandise.Any())
+            {
+                return pricing.Calculate();
+            }
+            return pricing.Calculate(await GetSalesAsync(cancellationToken));
+        }
+
+        public async Task<IReadOnlyList<BasketItemDetails>> GetProductPricesAsync(
+            MerchItem product, CancellationToken cancellationToken = default)
+        {
+            // Share the catalogue query across cards in this request. Each variant is a separate
+            // one-item basket, so other variants cannot accidentally satisfy a quantity threshold.
+            _catalogueSales ??= await GetSalesAsync(cancellationToken);
+            var optionIds = (product.Options ?? []).Select(option => option.Id).DefaultIfEmpty();
+            var prices = new List<BasketItemDetails>();
+            foreach (var optionId in optionIds)
+            {
+                var summary = new BasketSummary { Items = [new() { MerchId = product.Id, OptionId = optionId }] };
+                var pricing = new BasketPricing(summary, [product]);
+                prices.Add(pricing.Calculate(_catalogueSales).Items.Single());
+            }
+            return prices;
+        }
+
+        private async Task<Promotion[]> GetSalesAsync(CancellationToken cancellationToken)
+        {
+            if (!options.Value.PromotionsEnabled)
+            {
+                return [];
+            }
+            if (repository == null)
+            {
+                throw new InvalidOperationException("Promotions require an IPromotionRepository.");
+            }
+
+            var promotions = await repository.GetPromotionsAsync(cancellationToken);
+            // Capped offers need redemption reservations before they can be honoured.
+            return promotions.Where(p => p.Type == PromotionType.Sale &&
+                string.IsNullOrWhiteSpace(p.Code) && p.MaximumTotalUses == null).ToArray();
+        }
+    }
+}

@@ -58,12 +58,21 @@
             <p data-bind="visible: items().length === 0">Your basket is empty.</p>
             <div class="drawer-cart-items" data-bind="foreach: items" data-testid="drawer-cart-items">
                 <div class="drawer-cart-row">
-                    <div><strong data-bind="text: displayName"></strong><span>Quantity <span data-bind="text: quantity"></span></span></div>
-                    <div><strong data-bind="text: formattedRowPrice"></strong><button class="text-button" type="button" data-bind="click: $parent.removeItem">Remove</button></div>
+                    <div>
+                        <strong data-bind="text: displayName"></strong>
+                        <small class="sale-saving" data-bind="visible: discount, text: promotionName"></small>
+                        <span>Quantity <span data-bind="text: quantity"></span></span>
+                    </div>
+                    <div class="cart-line-price">
+                        <s data-bind="visible: discount, text: formattedOriginalRowPrice"></s>
+                        <strong data-bind="text: formattedRowPrice"></strong>
+                        <button class="text-button" type="button" data-bind="click: $parent.removeItem">Remove</button>
+                    </div>
                 </div>
             </div>
             <div class="drawer-cart-summary">
-                <span>Subtotal</span><strong data-bind="text: formattedSubtotal">£0.00</strong>
+                <div>Subtotal<small class="sale-saving" data-bind="visible: discount">You save <span data-bind="text: formattedDiscount"></span></small></div>
+                <strong data-bind="text: formattedSubtotal">£0.00</strong>
             </div>
             <a class="button button-primary" asp-controller="Checkout" asp-action="Index" data-bind="css: { disabled: items().length === 0 }">Review demo checkout</a>
             <button class="text-button" type="button" data-bind="click: clearCart, visible: items().length > 0">Clear basket</button>

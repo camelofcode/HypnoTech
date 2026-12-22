@@ -1,16 +1,6 @@
 //checkout.js
 function CheckoutItemViewModel(data) {
-    var self = this;
-
-    self.displayName = ko.observable(data.displayName);
-    self.quantity = ko.observable(data.quantity);
-    self.rowPrice = ko.observable(data.rowPrice);
-    self.merchId = ko.observable(data.summary.merchId);
-    self.optionId = ko.observable(data.summary.optionId);
-
-    self.formattedRowPrice = ko.pureComputed(function () {
-        return utilities.formatCurrency(self.rowPrice());
-    });
+    CartItemViewModel.call(this, data);
 }
 
 function CountryViewModel(data) {
@@ -45,6 +35,10 @@ function CheckoutViewModel(countries) {
     //Cart
     self.items = ko.observableArray([]);
     self.subTotal = ko.observable(0);
+    self.discount = ko.observable(0);
+    self.formattedDiscount = ko.pureComputed(function () {
+        return utilities.formatCurrency(self.discount());
+    });
     self.postage = ko.observable(0);
     self.total = ko.observable(0);
 
@@ -118,6 +112,7 @@ function CheckoutViewModel(countries) {
                     }
 
                     self.subTotal(data.subTotal);
+                    self.discount(data.discount || 0);
                     updateDelivery(hasCountry ? data : null);
             }).always(function () {
                 self.calculating(false);
@@ -125,6 +120,7 @@ function CheckoutViewModel(countries) {
         } else {
             self.items([]);
             self.subTotal(0);
+            self.discount(0);
             updateDelivery(null);
         }
     }
@@ -160,6 +156,7 @@ function CheckoutViewModel(countries) {
         self.processing(true);
         ajax.post(url, {
             summary: {
+                expectedTotal: self.total(),
                 specialDelivery: self.specialDelivery(),
                 countryCode: self.countryCode(),
                 items: cart
@@ -178,6 +175,7 @@ function CheckoutViewModel(countries) {
                 onSuccess(data);
             } else {
                 paymentFailed(data.validationMessage);
+                events.trigger("cart:updated");
             }
         }).fail(function () {
             paymentFailed("Could not start payment. Please try again.");
@@ -244,28 +242,7 @@ function CheckoutViewModel(countries) {
     };
 
     self.removeItem = function (item, removeOne) {
-        var cart = readCartFromCookie();
-        var updatedCart = [];
-        var oneRemoved = false;
-        if (cart) {
-            for (var i = 0; i < cart.length; i++) {
-                var cartItem = cart[i];
-                if (matchesCartItem(cartItem, item)) {
-                    if (removeOne && oneRemoved) {
-                        updatedCart.push(cartItem);
-                    } else {
-                        if (removeOne) {
-                            oneRemoved = true;
-                        }
-                        continue;
-                    }
-                } else {
-                    updatedCart.push(cartItem);
-                }
-            }
-            writeCartToCookie(updatedCart);
-            events.trigger("cart:updated");
-        }
+        removeCartUnits(item, removeOne ? 1 : item.quantity());
     };
 
     self.clearCart = function () {

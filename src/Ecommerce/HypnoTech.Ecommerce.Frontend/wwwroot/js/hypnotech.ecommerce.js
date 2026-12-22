@@ -1473,6 +1473,22 @@ function matchesCartItem(cartItem, item) {
     return cartItem.merchId === item.merchId() && (cartItem.optionId || "") === (item.optionId() || "");
 }
 
+// A per-order limit can put copies of the same variant on separate price lines.
+function removeCartUnits(item, quantity) {
+    var remaining = readCartFromCookie().filter(function (unit) {
+        if (quantity > 0 && matchesCartItem(unit, item)) {
+            quantity--;
+            return false;
+        }
+        return true;
+    });
+    writeCartToCookie(remaining);
+    events.trigger("cart:updated");
+    if (remaining.length === 0) {
+        events.trigger("cart:emptied");
+    }
+}
+
 events.on("cart:addItem", function (item) {
     var cart = readCartFromCookie();
     cart.push(item);
@@ -1520,6 +1536,9 @@ function CartItemViewModel(data) {
     self.displayName = ko.observable(data.displayName);
     self.quantity = ko.observable(data.quantity);
     self.rowPrice = ko.observable(data.rowPrice);
+    self.promotionName = data.promotionName;
+    self.discount = data.discount || 0;
+    self.formattedOriginalRowPrice = self.discount ? utilities.formatCurrency(data.originalUnitPrice * data.quantity) : "";
     self.merchId = ko.observable(data.summary.merchId);
     self.optionId = ko.observable(data.summary.optionId);
 
@@ -1533,20 +1552,29 @@ function CartViewModel() {
 
     self.items = ko.observableArray([]);
     self.subTotal = ko.observable(0);
+    self.discount = ko.observable(0);
+    self.formattedDiscount = ko.pureComputed(function () {
+        return utilities.formatCurrency(self.discount());
+    });
 
     self.formattedSubtotal = ko.pureComputed(function () {
         return utilities.formatCurrency(self.subTotal());
     });
 
+    var cartRequest;
     function populateCart() {
+        if (cartRequest) {
+            cartRequest.abort();
+        }
         var cart = readCartFromCookie();
         if (cart) {
-            ajax.post("/Basket/GetDetails", { items: cart }).done(function (data) {
+            cartRequest = ajax.post("/Basket/GetDetails", { items: cart }).done(function (data) {
                 self.items([]);
                 for (var i = 0; i < data.items.length; i++) {
                     self.items.push(new CartItemViewModel(data.items[i]));
                 }
                 self.subTotal(data.subTotal);
+                self.discount(data.discount || 0);
             });
         } else {
             self.items([]);
@@ -1554,23 +1582,7 @@ function CartViewModel() {
     }
 
     self.removeItem = function (item) {
-        var cart = readCartFromCookie();
-        var updatedCart = [];
-        if (cart) {
-            for (var i = 0; i < cart.length; i++) {
-                var cartItem = cart[i];
-                if (matchesCartItem(cartItem, item)) {
-                    continue;
-                } else {
-                    updatedCart.push(cartItem);
-                }
-            }
-            writeCartToCookie(updatedCart);
-            events.trigger("cart:updated");
-            if (updatedCart.length < 1) {
-                events.trigger("cart:emptied");
-            }
-        }
+        removeCartUnits(item, item.quantity());
     };
 
     self.clearCart = function () {
@@ -1591,17 +1603,7 @@ function CartViewModel() {
 
 //checkout.js
 function CheckoutItemViewModel(data) {
-    var self = this;
-
-    self.displayName = ko.observable(data.displayName);
-    self.quantity = ko.observable(data.quantity);
-    self.rowPrice = ko.observable(data.rowPrice);
-    self.merchId = ko.observable(data.summary.merchId);
-    self.optionId = ko.observable(data.summary.optionId);
-
-    self.formattedRowPrice = ko.pureComputed(function () {
-        return utilities.formatCurrency(self.rowPrice());
-    });
+    CartItemViewModel.call(this, data);
 }
 
 function CountryViewModel(data) {
@@ -1636,6 +1638,10 @@ function CheckoutViewModel(countries) {
     //Cart
     self.items = ko.observableArray([]);
     self.subTotal = ko.observable(0);
+    self.discount = ko.observable(0);
+    self.formattedDiscount = ko.pureComputed(function () {
+        return utilities.formatCurrency(self.discount());
+    });
     self.postage = ko.observable(0);
     self.total = ko.observable(0);
 
@@ -1709,6 +1715,7 @@ function CheckoutViewModel(countries) {
                     }
 
                     self.subTotal(data.subTotal);
+                    self.discount(data.discount || 0);
                     updateDelivery(hasCountry ? data : null);
             }).always(function () {
                 self.calculating(false);
@@ -1716,6 +1723,7 @@ function CheckoutViewModel(countries) {
         } else {
             self.items([]);
             self.subTotal(0);
+            self.discount(0);
             updateDelivery(null);
         }
     }
@@ -1751,6 +1759,7 @@ function CheckoutViewModel(countries) {
         self.processing(true);
         ajax.post(url, {
             summary: {
+                expectedTotal: self.total(),
                 specialDelivery: self.specialDelivery(),
                 countryCode: self.countryCode(),
                 items: cart
@@ -1769,6 +1778,7 @@ function CheckoutViewModel(countries) {
                 onSuccess(data);
             } else {
                 paymentFailed(data.validationMessage);
+                events.trigger("cart:updated");
             }
         }).fail(function () {
             paymentFailed("Could not start payment. Please try again.");
@@ -1835,28 +1845,7 @@ function CheckoutViewModel(countries) {
     };
 
     self.removeItem = function (item, removeOne) {
-        var cart = readCartFromCookie();
-        var updatedCart = [];
-        var oneRemoved = false;
-        if (cart) {
-            for (var i = 0; i < cart.length; i++) {
-                var cartItem = cart[i];
-                if (matchesCartItem(cartItem, item)) {
-                    if (removeOne && oneRemoved) {
-                        updatedCart.push(cartItem);
-                    } else {
-                        if (removeOne) {
-                            oneRemoved = true;
-                        }
-                        continue;
-                    }
-                } else {
-                    updatedCart.push(cartItem);
-                }
-            }
-            writeCartToCookie(updatedCart);
-            events.trigger("cart:updated");
-        }
+        removeCartUnits(item, removeOne ? 1 : item.quantity());
     };
 
     self.clearCart = function () {

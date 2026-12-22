@@ -1,0 +1,11 @@
+@using System.Globalization
+@model HypnoTech.Ecommerce.Models.Basket.BasketItemDetails
+@{
+    var sterling = CultureInfo.GetCultureInfo("en-GB");
+}
+<strong>@Model.UnitPrice.ToString("C", sterling)</strong>
+@if (Model.Discount > 0)
+{
+    <s>@Model.OriginalUnitPrice.ToString("C", sterling)</s>
+    <span class="sale-label">@Model.PromotionName</span>
+}

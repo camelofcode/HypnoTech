@@ -209,9 +209,23 @@ scheduled period. New offers start disabled.
   as the qualifying item and Listening room field notes as the reward. Set
   the discount to 50% and the maximum uses per order to one.
 
-At this stage the admin stores these settings, including any total use limit.
-The demo storefront still charges catalogue prices. Checkout does not yet
-reserve or count redemptions.
+Lantern House enables automatic **Sale** promotions with
+`Ecommerce:PromotionsEnabled` in Website. Tick **Enabled**, leave the code and
+maximum total uses blank, and save. The start time is inclusive and the end
+time is exclusive. Codes, money off, buy X get Y and offers with a total use
+limit can be configured but do not apply at checkout yet.
+
+To try a variant sale, choose **Lantern House risograph · Indigo** under
+**Qualifying items**, set a 20% discount and limit the sale to one use per order.
+The [shop](http://localhost:5100/Shop) shows **From £11.20**. Switch between
+Amber (£14) and Indigo (£11.20) on the product page. Add two Indigo prints to
+see separate full-price and discounted lines. Standard UK delivery is £4.50
+for the pair and the total is £29.70.
+
+Product prices show what one copy costs. Quantity and spend thresholds are
+checked against the basket, which chooses the best eligible savings. If the
+total changes after the delivery quote, checkout refreshes the prices and
+asks the buyer to review them before starting either payment method.
 
 ## Payment settings
 

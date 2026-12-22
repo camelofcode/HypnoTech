@@ -556,19 +556,24 @@ h3 {
   border-bottom: 1px solid var(--line);
 }
 
-.drawer-cart-row span {
+.drawer-cart-row > div > span {
   display: block;
   color: rgba(29, 32, 34, 0.65);
   font-size: 0.86rem;
 }
 
-.drawer-cart-row > div:last-child {
+.cart-line-price {
   text-align: right;
 }
 
-.drawer-cart-row .text-button {
+.cart-line-price .text-button {
   display: block;
   margin-left: auto;
+}
+
+.cart-line-price s, .checkout-row s {
+  opacity: 0.7;
+  font-size: 0.9em;
 }
 
 .drawer-cart-summary {
@@ -808,6 +813,43 @@ h3 {
   font-size: 2rem;
 }
 
+.card-price {
+  margin-bottom: 0;
+}
+
+.product-price s, .card-price s {
+  margin-left: 0.25em;
+  font-size: 0.85em;
+  opacity: 0.7;
+}
+
+.sale-label {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.22rem 0.65rem;
+  background: var(--mint);
+  color: var(--ink);
+  border-radius: 0.6rem;
+  font: 700 0.85rem/1.4 system-ui, sans-serif;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.sale-saving {
+  display: block;
+  color: var(--indigo);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.drawer-cart-summary .sale-saving {
+  font-size: 0.85rem;
+}
+
+.order-summary .sale-saving {
+  font-size: 0.95rem;
+}
+
 .product-detail label, .product-detail select {
   display: block;
   width: 100%;
@@ -852,7 +894,7 @@ h3 {
   border-bottom: 1px solid var(--line);
 }
 
-.cart-row span {
+.cart-row > div > span {
   display: block;
   color: rgba(29, 32, 34, 0.65);
   font-size: 0.86rem;
