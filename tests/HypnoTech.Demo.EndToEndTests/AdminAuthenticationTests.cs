@@ -13,6 +13,22 @@ public sealed class AdminAuthenticationTests : DemoPageTest
     }
 
     [Fact]
+    public Task Collapsed_settings_tooltips_match_the_menu_labels() =>
+        RunJourneyAsync(nameof(Collapsed_settings_tooltips_match_the_menu_labels), async page =>
+        {
+            await LoginAsync(page);
+            await page.GotoAsync($"{Fixture.AdminUrl}/Settings/Config");
+            await page.Locator("#menu-toggle").ClickAsync();
+            var links = page.Locator("#wrapper.toggled #sidebar-wrapper a");
+            await Assertions.Expect(links.First).ToBeAttachedAsync();
+            foreach (var link in await links.AllAsync())
+            {
+                await link.Locator("i").HoverAsync();
+                await Assertions.Expect(page.Locator(".tooltip.show")).ToHaveTextAsync((await link.InnerTextAsync()).Trim());
+            }
+        });
+
+    [Fact]
     public Task Admin_can_edit_and_reload_email_settings() =>
         RunJourneyAsync(
             nameof(Admin_can_edit_and_reload_email_settings),
