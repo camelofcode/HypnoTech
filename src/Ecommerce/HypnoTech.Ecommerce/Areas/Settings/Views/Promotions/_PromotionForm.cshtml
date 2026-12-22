@@ -1,0 +1,131 @@
+@using System.Globalization
+@using HypnoTech.Ecommerce.Areas.Settings.Models
+@using HypnoTech.Ecommerce.Models
+@model PromotionFormViewModel
+@{
+    var offer = Model.Promotion;
+    var prefix = offer.Id ?? "new";
+    var qualifying = new PromotionProductsViewModel("Qualifying items", nameof(offer.QualifyingProducts),
+        prefix, offer.QualifyingProducts, Model.Choices);
+    var rewards = new PromotionProductsViewModel("Reward items", nameof(offer.RewardProducts),
+        prefix, offer.RewardProducts, Model.Choices);
+}
+<form method="post" action="/Settings/Promotions/Save" class="promotion-form">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="Id" value="@offer.Id" />
+    @if (Model.Error != null)
+    {
+        <div class="alert alert-danger" role="alert" tabindex="-1">@Model.Error</div>
+    }
+    <div class="form-row align-items-center">
+        <div class="form-group col-md-6">
+            <label for="@prefix-name">Promotion name</label>
+            <input class="form-control" id="@prefix-name" name="Name" value="@offer.Name" required pattern=".*\S.*" />
+        </div>
+        <div class="form-group col-md-4">
+            <label for="@prefix-type">Offer type</label>
+            <select class="form-control" id="@prefix-type" name="Type">
+                <option value="Sale" selected="@(offer.Type == PromotionType.Sale)">Sale</option>
+                <option value="MoneyOff" selected="@(offer.Type == PromotionType.MoneyOff)">Money off</option>
+                <option value="BuyXGetY" selected="@(offer.Type == PromotionType.BuyXGetY)">Buy X get Y</option>
+            </select>
+        </div>
+        <div class="form-group col-md-2 pt-md-4">
+            <div class="form-check">
+                <input type="checkbox" class="form-check-input" id="@prefix-enabled" name="Enabled" value="true" checked="@offer.Enabled" />
+                <label class="form-check-label" for="@prefix-enabled">Enabled</label>
+            </div>
+        </div>
+    </div>
+    <div class="form-row">
+        <div class="form-group col-lg-4">
+            <label for="@prefix-code">Promotion code</label>
+            <input class="form-control" id="@prefix-code" name="Code" value="@offer.Code" placeholder="Automatic" />
+            <small class="form-text text-muted">Leave blank to apply automatically.</small>
+        </div>
+        <div class="form-group col-md-6 col-lg-4">
+            <label for="@prefix-start">Starts (UTC)</label>
+            <input class="form-control" id="@prefix-start" name="StartsAt" type="datetime-local"
+                   value="@offer.StartsAt?.UtcDateTime.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture)" />
+        </div>
+        <div class="form-group col-md-6 col-lg-4">
+            <label for="@prefix-end">Ends (UTC)</label>
+            <input class="form-control" id="@prefix-end" name="EndsAt" type="datetime-local"
+                   value="@offer.EndsAt?.UtcDateTime.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture)" />
+        </div>
+    </div>
+
+    <fieldset class="border-top pt-3">
+        <legend class="h5 float-left mb-3">Qualifying purchase</legend>
+        <div class="form-row clearfix">
+            <div class="form-group col-md-6">
+                <label for="@prefix-quantity">Minimum quantity</label>
+                <input class="form-control" id="@prefix-quantity" type="number" min="1" name="RequiredQuantity" value="@offer.RequiredQuantity" required />
+            </div>
+            <div class="form-group col-md-6">
+                <label for="@prefix-spend">Minimum spend (£)</label>
+                <input class="form-control" id="@prefix-spend" type="number" min="0" step="0.01" name="MinimumSpend"
+                       value="@offer.MinimumSpend.ToString("F2", CultureInfo.InvariantCulture)" required />
+                <small class="form-text text-muted">Qualifying items only, excluding postage.</small>
+            </div>
+        </div>
+        <div class="qualifying-products">
+            @await Html.PartialAsync("_Products", qualifying)
+        </div>
+    </fieldset>
+
+    <fieldset class="reward-products border-top pt-3">
+        <legend class="h5 float-left mb-3">Reward</legend>
+        <div class="form-group">
+            <label for="@prefix-rewards">Reward quantity</label>
+            <input class="form-control" id="@prefix-rewards" type="number" min="1" name="RewardQuantity" value="@offer.RewardQuantity" required />
+        </div>
+        @await Html.PartialAsync("_Products", rewards)
+    </fieldset>
+
+    <fieldset class="border-top pt-3">
+        <legend class="h5 float-left mb-3">Discount</legend>
+        <div class="form-row">
+            <div class="form-group col-md-6">
+                <label for="@prefix-discount">Discount type</label>
+                <select class="form-control" id="@prefix-discount" name="DiscountType">
+                    <option value="Percentage" selected="@(offer.DiscountType == DiscountType.Percentage)">Percentage</option>
+                    <option value="FixedAmount" selected="@(offer.DiscountType == DiscountType.FixedAmount)">Fixed amount (£)</option>
+                </select>
+            </div>
+            <div class="form-group col-md-6">
+                <label for="@prefix-amount">Discount value <span class="discount-unit"></span></label>
+                <input class="form-control" id="@prefix-amount" name="DiscountAmount" type="number" min="0.01" step="0.01" required
+                       value="@(offer.DiscountAmount > 0 ? offer.DiscountAmount.ToString("0.##", CultureInfo.InvariantCulture) : null)" />
+                <small class="form-text text-muted discount-help"></small>
+            </div>
+            <div class="form-group col-md-6 per-order">
+                <label for="@prefix-per-order">Maximum uses per order</label>
+                <input class="form-control" id="@prefix-per-order" name="MaximumUsesPerOrder" type="number" min="1"
+                       value="@offer.MaximumUsesPerOrder" placeholder="Unlimited" />
+            </div>
+            <div class="form-group col-md-6">
+                <label for="@prefix-total">Maximum total uses</label>
+                <input class="form-control" id="@prefix-total" name="MaximumTotalUses" type="number" min="1"
+                       value="@offer.MaximumTotalUses" placeholder="Unlimited" />
+            </div>
+        </div>
+    </fieldset>
+
+    <div class="d-flex align-items-center">
+        <button type="submit" class="btn btn-dark mr-2">Save</button>
+        @if (Model.Error == null)
+        {
+            <button type="reset" class="btn btn-light">Cancel</button>
+        }
+        else
+        {
+            <a href="/Settings/Promotions" class="btn btn-light">Cancel</a>
+        }
+        @if (offer.Id != null)
+        {
+            <button type="button" class="btn btn-outline-danger ml-auto" data-id="@offer.Id" data-title="@offer.Name"
+                    data-toggle="modal" data-target="#deleteModal">Delete</button>
+        }
+    </div>
+</form>

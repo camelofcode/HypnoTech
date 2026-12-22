@@ -52,6 +52,21 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
                 ConfigurePostageRegion(entity.OwnsOne(profile => profile.RestOfWorld2));
                 ConfigurePostageRegion(entity.OwnsOne(profile => profile.RestOfWorld3));
             });
+            modelBuilder.Entity<Promotion>(entity =>
+            {
+                entity.ToTable("promotions");
+                StringId(entity);
+                entity.Property(p => p.MinimumSpend).HasPrecision(18, 2);
+                entity.Property(p => p.DiscountAmount).HasPrecision(18, 2);
+                var qualifying = entity.OwnsMany(p => p.QualifyingProducts);
+                qualifying.ToTable("promotions_QualifyingProducts");
+                qualifying.Property<int>("PersistenceId").ValueGeneratedOnAdd();
+                qualifying.HasKey("PersistenceId");
+                var rewards = entity.OwnsMany(p => p.RewardProducts);
+                rewards.ToTable("promotions_RewardProducts");
+                rewards.Property<int>("PersistenceId").ValueGeneratedOnAdd();
+                rewards.HasKey("PersistenceId");
+            });
             modelBuilder.Entity<Order>(entity =>
             {
                 entity.ToTable("orders");

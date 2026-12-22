@@ -32,7 +32,7 @@ Every provider must preserve these behaviours:
 - An already-cancelled token cancels provider I/O.
 
 The module suites additionally cover every current Common repository interface, the
-Ecommerce catalogue/postage/order/download-code lifecycle, and all Media query
+Ecommerce catalogue/postage/promotion/order/download-code lifecycle, and all Media query
 interfaces. Read ordering, uniqueness rules, edit preservation, status transitions,
 code depletion, lookup semantics, and paging are asserted through public interfaces.
 

@@ -417,6 +417,57 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
                     b.ToTable("postageprofiles", (string)null);
                 });
 
+            modelBuilder.Entity("HypnoTech.Ecommerce.Models.Promotion", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Code")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("DiscountType")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("EndsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("MaximumTotalUses")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MaximumUsesPerOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("MinimumSpend")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("text");
+
+                    b.Property<int>("RequiredQuantity")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RewardQuantity")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("StartsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("promotions", (string)null);
+                });
+
             modelBuilder.Entity("HypnoTech.Media.Models.AudioTrack", b =>
                 {
                     b.Property<string>("Id")
@@ -982,6 +1033,93 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
 
                     b.Navigation("UnitedKingdom")
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("HypnoTech.Ecommerce.Models.Promotion", b =>
+                {
+                    b.OwnsMany("HypnoTech.Ecommerce.Models.PromotionProductSelection", "QualifyingProducts", b1 =>
+                        {
+                            b1.Property<int>("PersistenceId")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("integer");
+
+                            NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b1.Property<int>("PersistenceId"));
+
+                            b1.Property<string>("Category")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("FormatId")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("MerchId")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("OptionId")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("PromotionId")
+                                .IsRequired()
+                                .HasColumnType("text");
+
+                            b1.Property<string>("SubCategory")
+                                .HasColumnType("text");
+
+                            b1.Property<bool>("WholeShop")
+                                .HasColumnType("boolean");
+
+                            b1.HasKey("PersistenceId");
+
+                            b1.HasIndex("PromotionId");
+
+                            b1.ToTable("promotions_QualifyingProducts", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("PromotionId");
+                        });
+
+                    b.OwnsMany("HypnoTech.Ecommerce.Models.PromotionProductSelection", "RewardProducts", b1 =>
+                        {
+                            b1.Property<int>("PersistenceId")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("integer");
+
+                            NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b1.Property<int>("PersistenceId"));
+
+                            b1.Property<string>("Category")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("FormatId")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("MerchId")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("OptionId")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("PromotionId")
+                                .IsRequired()
+                                .HasColumnType("text");
+
+                            b1.Property<string>("SubCategory")
+                                .HasColumnType("text");
+
+                            b1.Property<bool>("WholeShop")
+                                .HasColumnType("boolean");
+
+                            b1.HasKey("PersistenceId");
+
+                            b1.HasIndex("PromotionId");
+
+                            b1.ToTable("promotions_RewardProducts", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("PromotionId");
+                        });
+
+                    b.Navigation("QualifyingProducts");
+
+                    b.Navigation("RewardProducts");
                 });
 
             modelBuilder.Entity("HypnoTech.Media.Models.PhotoAlbum", b =>

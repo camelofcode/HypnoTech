@@ -57,6 +57,7 @@ public sealed class PostgreSqlEcommerceRepositoryProviderContractTests :
             MerchRepository = new EcommerceEf.MerchRepository(
                 contextFactory,
                 MerchCategoryTypeRepository);
+            PromotionRepository = new EcommerceEf.PromotionRepository(contextFactory);
             PostageProfileRepository = new EcommerceEf.PostageProfileRepository(
                 contextFactory,
                 MerchRepository);
@@ -70,6 +71,7 @@ public sealed class PostgreSqlEcommerceRepositoryProviderContractTests :
         public IMerchCategoryTypeRepository MerchCategoryTypeRepository { get; }
         public IMerchRepository MerchRepository { get; }
         public IPostageProfileRepository PostageProfileRepository { get; }
+        public IPromotionRepository PromotionRepository { get; }
         public IOrderRepository OrderRepository { get; }
         public IDownloadCodeRepository DownloadCodeRepository { get; }
 

@@ -190,6 +190,7 @@ internal sealed class MongoEcommerceRepositoryContractContext :
     {
         MerchCategoryTypeRepository = new MerchCategoryTypeRepository(Options);
         MerchRepository = new MerchRepository(Options, MerchCategoryTypeRepository);
+        PromotionRepository = new PromotionRepository(Options);
         PostageProfileRepository = new PostageProfileRepository(Options, MerchRepository);
         OrderRepository = new OrderRepository(Options, new CountryRepository(Options));
         DownloadCodeRepository = new DownloadCodeRepository(Options);
@@ -200,6 +201,8 @@ internal sealed class MongoEcommerceRepositoryContractContext :
     public IMerchRepository MerchRepository { get; }
 
     public IPostageProfileRepository PostageProfileRepository { get; }
+
+    public IPromotionRepository PromotionRepository { get; }
 
     public IOrderRepository OrderRepository { get; }
 

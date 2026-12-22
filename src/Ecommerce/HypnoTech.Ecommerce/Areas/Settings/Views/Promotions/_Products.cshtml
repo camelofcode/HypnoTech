@@ -1,0 +1,51 @@
+@model HypnoTech.Ecommerce.Areas.Settings.Models.PromotionProductsViewModel
+@{
+    var prefix = $"{Model.Prefix}-{Model.Name}";
+    var whole = Model.Selections.Any(s => s.WholeShop);
+    var index = 0;
+}
+<div class="product-selection form-group">
+    <label for="@prefix-scope">@Model.Title</label>
+    <select class="form-control" id="@prefix-scope" aria-controls="@prefix-options">
+        <option value="whole" selected="@whole">Whole shop</option>
+        <option value="selected" selected="@(!whole)">Choose items</option>
+    </select>
+    <input type="hidden" name="@(Model.Name)[0].WholeShop" value="true" disabled="@(!whole)" />
+    <fieldset class="border rounded p-3 mt-2" id="@prefix-options" hidden="@whole" disabled="@whole">
+        <legend class="sr-only">Choose @Model.Title.ToLowerInvariant()</legend>
+        <div class="row">
+            @foreach (var group in Model.Choices.GroupBy(c => c.Group))
+            {
+                <div class="col-md">
+                    <strong class="d-block mb-1">@group.Key</strong>
+                    @foreach (var choice in group)
+                    {
+                        var key = $"item{index++}";
+                        var name = $"{Model.Name}[{key}]";
+                        var selection = choice.Selection;
+                        var selected = choice.IsSelected(Model.Selections);
+                        <div class="form-check mb-1 text-break">
+                            <input type="checkbox" class="form-check-input" name="@(Model.Name).Index" value="@key"
+                                   checked="@selected" id="@prefix-@key" />
+                            <label class="form-check-label" for="@prefix-@key">@choice.Label</label>
+                            @if (selection.Category != null)
+                            {
+                                <input type="hidden" name="@(name).Category" value="@selection.Category" disabled="@(!selected)" />
+                                <input type="hidden" name="@(name).SubCategory" value="@selection.SubCategory" disabled="@(!selected)" />
+                            }
+                            else if (selection.FormatId != null)
+                            {
+                                <input type="hidden" name="@(name).FormatId" value="@selection.FormatId" disabled="@(!selected)" />
+                            }
+                            else
+                            {
+                                <input type="hidden" name="@(name).MerchId" value="@selection.MerchId" disabled="@(!selected)" />
+                                <input type="hidden" name="@(name).OptionId" value="@selection.OptionId" disabled="@(!selected)" />
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </fieldset>
+</div>

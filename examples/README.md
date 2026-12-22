@@ -189,6 +189,30 @@ offered by both payment methods. A UK-only store lists just United Kingdom
 with code `GB` and region `UK`. Stripe's **Shipping Countries** can further
 restrict Stripe payments without changing the checkout dropdown.
 
+## Promotions
+
+Open [Settings → Promotions](http://localhost:5101/Settings/Promotions).
+New demo admins have the `promotions` role. For an older demo database, open
+**Settings → Users**, edit the admin user, enable **promotions** and sign in
+again. The seed leaves existing accounts unchanged.
+
+Choose **Add Promotion** or expand an existing offer. Leave the code blank for
+automatic application. Times are in UTC. Blank dates leave that end of the
+schedule open. **Enabled** controls whether an offer is available during its
+scheduled period. New offers start disabled.
+
+- For a weekend sale, choose **Sale**, enter start and end times, select
+  **Shop · Prints** under **Qualifying items** and set a 20% discount.
+- For a code, choose **Money off**, enter `THANKYOU5`, set a £25 minimum spend
+  and a £5 fixed discount. Spend excludes postage.
+- For a discovery offer, choose **Buy X get Y**. Select the Amber risograph
+  as the qualifying item and Listening room field notes as the reward. Set
+  the discount to 50% and the maximum uses per order to one.
+
+At this stage the admin stores these settings, including any total use limit.
+The demo storefront still charges catalogue prices. Checkout does not yet
+reserve or count redemptions.
+
 ## Payment settings
 
 Open **Settings → Configuration** in Admin. Lantern House shows PayPal and

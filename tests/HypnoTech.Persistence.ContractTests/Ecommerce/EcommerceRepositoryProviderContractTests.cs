@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using HypnoTech.Common.Dtos.Requests;
 using HypnoTech.Common.Models.Settings;
 using HypnoTech.Ecommerce.Models;
+using HypnoTech.Ecommerce.Models.Basket;
 using Xunit;
 
 namespace HypnoTech.Persistence.ContractTests.Ecommerce;
@@ -32,6 +33,140 @@ public abstract class EcommerceRepositoryProviderContractTests
             Assert.Equal(["Synthetic print", "Synthetic audio"], flattened.Select(item => item.Name));
             Assert.Equal("Synthetic print", grouped.Single().SubCategories.First().Items.Single().Name);
             Assert.Equal("Synthetic audio", audio.Name);
+        });
+    }
+
+    [Fact]
+    public async Task Promotions_preserve_independent_selections_and_replace_them_when_edited()
+    {
+        await ForEachContextAsync(async context =>
+        {
+            var token = TestContext.Current.CancellationToken;
+            var repository = context.PromotionRepository;
+            Assert.Empty(await repository.GetPromotionsAsync(token));
+            var offer = new Promotion
+            {
+                Name = "Print and audio",
+                Type = PromotionType.BuyXGetY,
+                Enabled = true,
+                Code = "  PRINT  ",
+                StartsAt = new DateTimeOffset(2027, 6, 1, 9, 0, 0, TimeSpan.FromHours(1)),
+                EndsAt = new DateTimeOffset(2027, 6, 8, 9, 0, 0, TimeSpan.Zero),
+                QualifyingProducts = [new() { Category = "Shop", SubCategory = "Prints" }, new() { FormatId = "vinyl" }],
+                RewardProducts = [new() { MerchId = "print", OptionId = "blue" }],
+                RequiredQuantity = 2,
+                RewardQuantity = 3,
+                MinimumSpend = 24.75m,
+                DiscountType = DiscountType.FixedAmount,
+                DiscountAmount = 3.25m,
+                MaximumUsesPerOrder = 2,
+                MaximumTotalUses = 12
+            };
+            Assert.Null(await repository.SavePromotionAsync(offer, token));
+
+            var saved = Assert.Single(await repository.GetPromotionsAsync(token));
+            Assert.False(string.IsNullOrEmpty(saved.Id));
+            Assert.Equal(offer.Name, saved.Name);
+            Assert.Equal(PromotionType.BuyXGetY, saved.Type);
+            Assert.True(saved.Enabled);
+            Assert.Equal("PRINT", saved.Code);
+            Assert.Equal(new DateTimeOffset(2027, 6, 1, 8, 0, 0, TimeSpan.Zero), saved.StartsAt);
+            Assert.Equal(offer.EndsAt, saved.EndsAt);
+            Assert.Equal(2, saved.QualifyingProducts.Count);
+            var category = saved.QualifyingProducts.Single(s => s.Category == "Shop");
+            Assert.Equal("Prints", category.SubCategory);
+            Assert.Contains(saved.QualifyingProducts, s => s.FormatId == "vinyl");
+            var reward = Assert.Single(saved.RewardProducts);
+            Assert.Equal("print", reward.MerchId);
+            Assert.Equal("blue", reward.OptionId);
+            Assert.Equal(2, saved.RequiredQuantity);
+            Assert.Equal(3, saved.RewardQuantity);
+            Assert.Equal(24.75m, saved.MinimumSpend);
+            Assert.Equal(DiscountType.FixedAmount, saved.DiscountType);
+            Assert.Equal(3.25m, saved.DiscountAmount);
+            Assert.Equal(2, saved.MaximumUsesPerOrder);
+            Assert.Equal(12, saved.MaximumTotalUses);
+
+            saved.Enabled = false;
+            saved.Type = PromotionType.Sale;
+            saved.QualifyingProducts = [new() { WholeShop = true }];
+            saved.RewardProducts.Clear();
+            saved.Code = " ";
+            saved.StartsAt = saved.EndsAt = null;
+            Assert.Null(await repository.SavePromotionAsync(saved, token));
+            var edited = Assert.Single(await repository.GetPromotionsAsync(token));
+            Assert.Equal(saved.Id, edited.Id);
+            Assert.False(edited.Enabled);
+            Assert.Equal(PromotionType.Sale, edited.Type);
+            Assert.True(Assert.Single(edited.QualifyingProducts).WholeShop);
+            Assert.Empty(edited.RewardProducts);
+            Assert.Null(edited.Code);
+            Assert.Null(edited.StartsAt);
+            Assert.Null(edited.EndsAt);
+
+            await repository.RemovePromotionAsync(saved.Id, token);
+            Assert.Empty(await repository.GetPromotionsAsync(token));
+        });
+    }
+
+    [Fact]
+    public async Task Stored_promotions_feed_the_best_saving_calculation()
+    {
+        await ForEachContextAsync(async context =>
+        {
+            var token = TestContext.Current.CancellationToken;
+            var repository = context.PromotionRepository;
+            var start = new DateTimeOffset(2027, 6, 1, 9, 0, 0, TimeSpan.Zero);
+            var sale = new Promotion
+            {
+                Name = "Prints sale", Enabled = true, StartsAt = start,
+                QualifyingProducts = [new() { Category = "Shop", SubCategory = "Prints" }],
+                DiscountAmount = 20
+            };
+            var code = new Promotion
+            {
+                Name = "Members", Enabled = true, Type = PromotionType.MoneyOff, Code = "SAVE5",
+                QualifyingProducts = [new() { WholeShop = true }],
+                DiscountType = DiscountType.FixedAmount, DiscountAmount = 5m
+            };
+            Assert.Null(await repository.SavePromotionAsync(sale, token));
+            Assert.Null(await repository.SavePromotionAsync(code, token));
+            var offers = await repository.GetPromotionsAsync(token);
+            var basket = new BasketSummary { Items = [new() { MerchId = "print" }] };
+            MerchItem[] catalogue = [new() { Id = "print", Category = "Shop", SubCategory = "Prints", Price = "15.00" }];
+
+            var prices = new BasketPricing(basket, catalogue);
+            Assert.Equal(15m, prices.Calculate(offers, start.AddMinutes(-1)).SubTotal);
+            Assert.Equal(12m, prices.Calculate(offers, start).SubTotal);
+            basket.PromotionCode = "save5";
+            var discounted = new BasketPricing(basket, catalogue).Calculate(offers, start);
+            Assert.Equal(10m, discounted.SubTotal);
+            Assert.Equal(code.Id, Assert.Single(discounted.Items).PromotionId);
+        });
+    }
+
+    [Fact]
+    public async Task Promotions_reject_invalid_rules_before_writing()
+    {
+        await ForEachContextAsync(async context =>
+        {
+            var token = TestContext.Current.CancellationToken;
+            var repository = context.PromotionRepository;
+            var offer = new Promotion { Name = "Weekend", DiscountAmount = 20 };
+            Assert.NotNull(await repository.SavePromotionAsync(offer, token));
+            offer.QualifyingProducts.Add(new() { WholeShop = true });
+            offer.DiscountAmount = 101;
+            Assert.NotNull(await repository.SavePromotionAsync(offer, token));
+            offer.DiscountAmount = 50;
+            offer.StartsAt = offer.EndsAt = DateTimeOffset.UtcNow;
+            Assert.NotNull(await repository.SavePromotionAsync(offer, token));
+            offer.EndsAt = null;
+            offer.Type = PromotionType.BuyXGetY;
+            Assert.NotNull(await repository.SavePromotionAsync(offer, token));
+            offer.RewardProducts.Add(new() { WholeShop = true });
+            offer.MaximumUsesPerOrder = 0;
+            Assert.NotNull(await repository.SavePromotionAsync(offer, token));
+            Assert.Empty(await repository.GetPromotionsAsync(token));
         });
     }
 
@@ -229,6 +364,8 @@ public abstract class EcommerceRepositoryProviderContractTests
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
                 context.MerchCategoryTypeRepository.GetTypesAsync(cancelled.Token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                context.PromotionRepository.GetPromotionsAsync(cancelled.Token));
         });
     }
 

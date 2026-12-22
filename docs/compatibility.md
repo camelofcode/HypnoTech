@@ -135,6 +135,20 @@ their original totals.
   on orders. The example Admin includes PostgreSQL and SQL Server migrations.
   Reverting them drops only these new columns.
 
+## Promotion settings
+
+The [promotion editor](../examples/README.md#promotions) uses the `promotions`
+role. Add a `Promotions` entry with that role to `Cms:SettingsPages` and grant
+the role to the appropriate users. Both ecommerce persistence registrations
+provide `IPromotionRepository`. No offers are seeded.
+
+- MongoDB stores each offer and its two product selections in a new
+  `promotions` collection. Earlier versions ignore it.
+- EF Core hosts need a migration for `promotions`, `promotions_QualifyingProducts`
+  and `promotions_RewardProducts`. The example includes both PostgreSQL and
+  SQL Server migrations. Back up promotions before reverting these migrations,
+  which drop the three tables.
+
 ## Platform policy
 
 Linux is the required development/CI and supported production platform. The CI

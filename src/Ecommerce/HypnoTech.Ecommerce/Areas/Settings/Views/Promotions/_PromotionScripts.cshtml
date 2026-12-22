@@ -1,0 +1,73 @@
+<script>
+    $('#deleteModal').on('show.bs.modal', function (event) {
+        const button = event.relatedTarget;
+        document.getElementById('item-title').textContent = button.dataset.title;
+        document.querySelector('#remove-form input[name=id]').value = button.dataset.id;
+    });
+
+    document.querySelectorAll('.promotion-form').forEach(function (form) {
+        const fields = form.elements;
+        const rewards = form.querySelector('.reward-products');
+        const perOrder = form.querySelector('.per-order');
+
+        function updateOffer() {
+            const buyGet = fields.Type.value === 'BuyXGetY';
+            const moneyOff = fields.Type.value === 'MoneyOff';
+            const percent = fields.DiscountType.value === 'Percentage';
+            rewards.hidden = rewards.disabled = !buyGet;
+            perOrder.hidden = fields.MaximumUsesPerOrder.disabled = moneyOff;
+            fields.DiscountAmount.max = percent ? '100' : '';
+            form.querySelector('.discount-unit').textContent = percent ? '(%)' : '(£)';
+            form.querySelector('.discount-help').textContent = buyGet
+                ? 'Applies to each reward item.'
+                : moneyOff ? 'Applies once to the qualifying subtotal.' : 'Applies to each qualifying item.';
+        }
+
+        function updateSelection(selection) {
+            const whole = selection.querySelector('select').value === 'whole';
+            selection.querySelector('input[type=hidden]').disabled = !whole;
+            const choices = selection.querySelector('fieldset');
+            choices.hidden = choices.disabled = whole;
+        }
+
+        function updateChoice(checkbox) {
+            checkbox.parentElement.querySelectorAll('input[type=hidden]').forEach(function (input) {
+                input.disabled = !checkbox.checked;
+            });
+        }
+
+        function refresh() {
+            updateOffer();
+            form.querySelectorAll('.product-selection').forEach(updateSelection);
+            form.querySelectorAll('.product-selection input[type=checkbox]').forEach(updateChoice);
+        }
+
+        fields.Type.addEventListener('change', updateOffer);
+        fields.DiscountType.addEventListener('change', updateOffer);
+        form.querySelectorAll('.product-selection').forEach(function (selection) {
+            selection.addEventListener('change', function (event) {
+                if (event.target.type === 'checkbox') {
+                    updateChoice(event.target);
+                } else {
+                    updateSelection(selection);
+                }
+            });
+        });
+
+        // datetime-local has no offset. Keep the UTC times shown in the editor on any server.
+        form.addEventListener('formdata', function (event) {
+            for (const name of ['StartsAt', 'EndsAt']) {
+                const value = event.formData.get(name);
+                if (value) event.formData.set(name, value + 'Z');
+            }
+        });
+        form.addEventListener('reset', function () {
+            const details = form.closest('details');
+            details.open = false;
+            details.querySelector('summary').focus();
+            setTimeout(refresh, 0);
+        });
+        refresh();
+        form.querySelector('[role=alert]')?.focus();
+    });
+</script>

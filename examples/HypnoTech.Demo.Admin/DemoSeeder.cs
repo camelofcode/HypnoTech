@@ -67,7 +67,7 @@ public static class DemoSeeder
                 {
                     "articles", "artists", "events", "audio", "photos", "videos", "merch",
                     "users", "config", "features", "emailtemplates", "logs", "backups",
-                    "orders", "postageprofiles", "downloadcodes"
+                    "orders", "postageprofiles", "promotions", "downloadcodes"
                 }
             }, cancellationToken);
         }
