@@ -26,7 +26,11 @@ namespace HypnoTech.Ecommerce.Models.Basket
         public void AddItem(BasketItemSummary summary, MerchItem item, PostageProfile postage, string region)
         {
             base.AddItem(summary, item);
+            AddPostage(item, postage, region);
+        }
 
+        public void AddPostage(MerchItem item, PostageProfile postage, string region)
+        {
             var rates = region switch
             {
                 "UK" => postage.UnitedKingdom,

@@ -1,4 +1,3 @@
-using System.Linq;
 using HypnoTech.Ecommerce.Dal.Repositories;
 using HypnoTech.Ecommerce.Frontend.Services.Interfaces;
 using HypnoTech.Ecommerce.Models.Basket;
@@ -21,18 +20,7 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             CancellationToken cancellationToken = default)
         {
             var merchItems = await _merchRepository.GetMerchFlattenedAsync(cancellationToken);
-            BasketDetails details = new BasketDetails();
-
-            foreach (var summaryItem in summary.Items)
-            {
-                var merchItem = merchItems.FirstOrDefault(p => p.Id == summaryItem.MerchId);
-                if (merchItem != null)
-                {
-                    details.AddItem(summaryItem, merchItem);
-                }
-            }
-
-            return details;
+            return new BasketPricing(summary, merchItems).Calculate();
         }
     }
 }

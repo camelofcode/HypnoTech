@@ -8,6 +8,8 @@ using System.Threading.Tasks;
 using HypnoTech.Demo.Admin;
 using HypnoTech.Demo.Models;
 using HypnoTech.Demo.Website.Services;
+using HypnoTech.Ecommerce.Frontend.Services.Interfaces;
+using HypnoTech.Ecommerce.Models.Basket;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
@@ -116,6 +118,10 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
                 .Build();
 
             await websiteHost.StartAsync(cancellationToken);
+            using (var scope = websiteHost.Services.CreateScope())
+            {
+                await CheckBasketAndCheckoutAsync(scope.ServiceProvider);
+            }
             var websiteAddress = websiteHost.Services.GetRequiredService<IServer>()
                 .Features.Get<IServerAddressesFeature>()
                 .Addresses.Single();
@@ -203,6 +209,38 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
                 Directory.Delete(uploadPath, true);
             }
         }
+    }
+
+    private static async Task CheckBasketAndCheckoutAsync(IServiceProvider services)
+    {
+        var token = TestContext.Current.CancellationToken;
+        const string print = "64b700000000000000000001";
+        var summary = new CheckoutSummary
+        {
+            CountryCode = "GB",
+            SpecialDelivery = true,
+            Items =
+            [
+                new() { MerchId = "64b700000000000000000002" },
+                new() { MerchId = print, OptionId = "64b710000000000000000002" },
+                new() { MerchId = print, OptionId = "64b710000000000000000001" },
+                new() { MerchId = print, OptionId = "64b710000000000000000002" }
+            ]
+        };
+
+        var basket = await services.GetRequiredService<IBasketService>().GetDetailsAsync(summary, token);
+        var checkout = await services.GetRequiredService<ICheckoutService>().GetCheckoutDetailsAsync(summary, token);
+
+        Assert.Equal([1, 2, 1], basket.Items.Select(line => line.Quantity));
+        Assert.Equal("Listening room field notes", basket.Items.First().DisplayName);
+        Assert.Equal("Lantern House risograph (Amber)", checkout.Items.First().DisplayName);
+        Assert.Equal(basket.Items.OrderBy(line => line.DisplayName).Select(line => (line.DisplayName, line.RowPrice)),
+            checkout.Items.Select(line => (line.DisplayName, line.RowPrice)));
+        Assert.Equal(48.50m, basket.SubTotal);
+        Assert.Equal(basket.SubTotal, checkout.SubTotal);
+        Assert.Equal(7.50m, checkout.Postage);
+        Assert.Equal(4m, checkout.SpecialDeliveryCost);
+        Assert.Equal(60m, checkout.Total);
     }
 
     [Theory]

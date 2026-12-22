@@ -81,32 +81,27 @@ namespace HypnoTech.Ecommerce.Frontend.Services
                 return null;
             }
             var merchItems = await _merchRepository.GetMerchFlattenedAsync(cancellationToken);
-            CheckoutDetails details = new CheckoutDetails(summary.SpecialDelivery);
-
-            foreach (var summaryItem in summary.Items)
+            var pricing = new BasketPricing(summary, merchItems);
+            if (validateBasket && pricing.HasUnavailableItems)
             {
-                var merchItem = merchItems.FirstOrDefault(p => p.Id == summaryItem.MerchId);
-                if (validateBasket && (merchItem == null ||
-                    (merchItem.Options?.Count > 0
-                        ? !merchItem.Options.Any(option => option.Id == summaryItem.OptionId)
-                        : !string.IsNullOrEmpty(summaryItem.OptionId))))
+                return null;
+            }
+
+            var basket = pricing.Calculate();
+            var details = new CheckoutDetails(summary.SpecialDelivery)
+            {
+                Items = basket.Items.OrderBy(item => item.DisplayName).ToList()
+            };
+            foreach (var item in pricing.Merchandise)
+            {
+                var profile = await _postageProfileRepository.GetProfileAsync(item.PostageProfile, cancellationToken);
+                if (profile == null)
                 {
                     return null;
                 }
-                if (merchItem != null)
-                {
-                    var postageProfile = await _postageProfileRepository.GetProfileAsync(
-                        merchItem.PostageProfile,
-                        cancellationToken);
-                    if (postageProfile == null)
-                    {
-                        return null;
-                    }
-                    details.AddItem(summaryItem, merchItem, postageProfile, region);
-                }
+                details.AddPostage(item, profile, region);
             }
 
-            details.Items = details.Items.OrderBy(p => p.DisplayName).ToList();
             return details;
         }
 
