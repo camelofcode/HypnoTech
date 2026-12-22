@@ -118,6 +118,23 @@ copy of credentials needed when restoring a CMS JSON export.
   The example Admin includes migrations for PostgreSQL and SQL Server. The
   down migrations remove only the new nullable `Stripe_*` columns.
 
+## Tracked delivery
+
+In 1.2, [postage profiles](../examples/README.md#postage-profiles) have an
+optional tracking surcharge per region. Enable it on each applicable profile
+after upgrading. Standard postage still uses the first item rate per merchandise
+subcategory and the additional rate for subsequent items. Orders keep their
+combined `Postage` and `Tracked` flag. New tracked orders also record the
+surcharge separately. Historical orders have no recorded breakdown and retain
+their original totals.
+
+- MongoDB omits `trackingSurcharge` when absent. No data migration is needed.
+  Upgrade both hosts together. Before rolling back, back up and remove that
+  field from the regions in `postageprofiles` and from `orders`.
+- EF Core hosts need nullable decimal columns on the five owned regions and
+  on orders. The example Admin includes PostgreSQL and SQL Server migrations.
+  Reverting them drops only these new columns.
+
 ## Platform policy
 
 Linux is the required development/CI and supported production platform. The CI

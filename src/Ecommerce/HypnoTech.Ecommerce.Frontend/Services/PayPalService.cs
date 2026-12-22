@@ -107,9 +107,9 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             if (result.State.ToLowerInvariant() == "created")
             {
                 var redirectUrl = result.Links.FirstOrDefault(p => p.Method == "REDIRECT")?.Href;
-                return PaypalCreateResponse.Success(
-                    result.ToOrder(details.DownloadCodeIds),
-                    redirectUrl);
+                var order = result.ToOrder(details.DownloadCodeIds);
+                order.TrackingSurcharge = details.Tracked ? details.TrackingSurcharge : null;
+                return PaypalCreateResponse.Success(order, redirectUrl);
             }
 
             throw new Exception("Paypal Failed:" + result.FailureReason);

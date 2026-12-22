@@ -2,11 +2,21 @@
   {
     "Id": "64b800000000000000000001",
     "Name": "Small parcel",
-    "UnitedKingdom": { "Alone": 3.50, "WithOthers": 1.00 },
-    "EuropeanUnion": { "Alone": 7.00, "WithOthers": 2.00 },
+    "UnitedKingdom": { "Alone": 3.50, "WithOthers": 1.00, "TrackingSurcharge": 4.00 },
+    "EuropeanUnion": { "Alone": 7.00, "WithOthers": 2.00, "TrackingSurcharge": 6.50 },
     "RestOfWorld1": { "Alone": 9.00, "WithOthers": 3.00 },
     "RestOfWorld2": { "Alone": 10.00, "WithOthers": 3.50 },
     "RestOfWorld3": { "Alone": 12.00, "WithOthers": 4.00 },
+    "CanDelete": false
+  },
+  {
+    "Id": "64b800000000000000000002",
+    "Name": "Large letter",
+    "UnitedKingdom": { "Alone": 2.00, "WithOthers": 0.50, "TrackingSurcharge": 2.50 },
+    "EuropeanUnion": { "Alone": 4.50, "WithOthers": 1.00 },
+    "RestOfWorld1": { "Alone": 6.00, "WithOthers": 2.00 },
+    "RestOfWorld2": { "Alone": 7.00, "WithOthers": 2.50 },
+    "RestOfWorld3": { "Alone": 8.00, "WithOthers": 3.00 },
     "CanDelete": false
   }
 ]

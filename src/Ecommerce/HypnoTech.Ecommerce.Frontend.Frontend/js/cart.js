@@ -19,6 +19,10 @@ function readCartFromCookie() {
     return cookie ? JSON.parse(cookie) : [];
 }
 
+function matchesCartItem(cartItem, item) {
+    return cartItem.merchId === item.merchId() && (cartItem.optionId || "") === (item.optionId() || "");
+}
+
 events.on("cart:addItem", function (item) {
     var cart = readCartFromCookie();
     cart.push(item);
@@ -105,7 +109,7 @@ function CartViewModel() {
         if (cart) {
             for (var i = 0; i < cart.length; i++) {
                 var cartItem = cart[i];
-                if (cartItem.merchId === item.merchId() && cartItem.optionId === item.optionId()) {
+                if (matchesCartItem(cartItem, item)) {
                     continue;
                 } else {
                     updatedCart.push(cartItem);

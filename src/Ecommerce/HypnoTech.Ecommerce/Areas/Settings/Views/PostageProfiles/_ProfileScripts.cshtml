@@ -1,0 +1,20 @@
+<script>
+    document.querySelectorAll('.postage-form').forEach(function (form) {
+        function toggleSurcharge(checkbox, enabled) {
+            const input = document.getElementById(checkbox.getAttribute('aria-controls'));
+            input.disabled = !enabled;
+            input.closest('.input-group').hidden = !enabled;
+        }
+
+        const checkboxes = form.querySelectorAll('input[type=checkbox]');
+        checkboxes.forEach(function (checkbox) {
+            checkbox.addEventListener('change', () => toggleSurcharge(checkbox, checkbox.checked));
+        });
+        form.addEventListener('reset', function () {
+            checkboxes.forEach(checkbox => toggleSurcharge(checkbox, checkbox.defaultChecked));
+            const profile = form.closest('details');
+            profile.open = false;
+            profile.querySelector('summary').focus();
+        });
+    });
+</script>

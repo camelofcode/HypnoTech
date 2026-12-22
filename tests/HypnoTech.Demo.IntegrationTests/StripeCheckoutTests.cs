@@ -60,7 +60,7 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
                 await context.Request.ReadFormAsync(context.RequestAborted)));
             await context.Response.WriteAsJsonAsync(new
             {
-                id = SessionId, @object = "checkout.session", amount_total = 3650, currency = "gbp",
+                id = SessionId, @object = "checkout.session", amount_total = 3575, currency = "gbp",
                 created = 1780000000, client_secret = "cs_test_checkout_secret_example"
             }, context.RequestAborted);
         });
@@ -172,6 +172,15 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             var both = await client.GetStringAsync("/Checkout", token);
             Assert.Contains("Pay with PayPal", both);
             Assert.Contains("Pay with Stripe", both);
+            var profiles = scope.ServiceProvider.GetRequiredService<IPostageProfileRepository>();
+            var profile = await profiles.GetProfileAsync("Small parcel", token);
+            profile.UnitedKingdom.TrackingSurcharge = null;
+            await profiles.UpdateProfileAsync(profile, token);
+            Assert.Contains("INVALID", await (await PayAsync()).Content.ReadAsStringAsync(token));
+            Assert.Empty(requests);
+
+            profile.UnitedKingdom.TrackingSurcharge = 3.25m;
+            await profiles.UpdateProfileAsync(profile, token);
             using var response = await PayAsync();
             var body = await response.Content.ReadAsStringAsync(token);
             Assert.Contains("cs_test_checkout_secret_example", body);
@@ -189,12 +198,18 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             Assert.DoesNotContain(request.Form.Keys, key => key.StartsWith("shipping_address_collection"));
             Assert.Equal("1400", request.Form["line_items[0][price_data][unit_amount]"]);
             Assert.Equal("2", request.Form["line_items[0][quantity]"]);
-            Assert.Equal("850", request.Form["line_items[1][price_data][unit_amount]"]);
+            Assert.Equal("Tracked delivery", request.Form["line_items[1][price_data][product_data][name]"]);
+            Assert.Equal("775", request.Form["line_items[1][price_data][unit_amount]"]);
             var created = await orders.GetOrderAsync(SessionId, token);
             Assert.Equal("CREATED", created.Status);
             Assert.Equal("United Kingdom", created.Address.Country);
             Assert.Equal("1 Test Street", created.Address.Address1);
-            Assert.Equal(36.50m, created.Total);
+            Assert.True(created.Tracked);
+            Assert.Equal(3.25m, created.SpecialDeliveryCost);
+            Assert.Equal(7.75m, created.Postage);
+            Assert.Equal(35.75m, created.Total);
+            profile.UnitedKingdom.TrackingSurcharge = 9m;
+            await profiles.UpdateProfileAsync(profile, token);
             Assert.Equal("Lantern House risograph (Indigo)", Assert.Single(created.Items).Item);
             const string returnUrl = "/Checkout/StripeReturn?session_id=" + SessionId;
             Assert.Contains("Waiting for payment", await client.GetStringAsync(returnUrl, token));
@@ -215,7 +230,16 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             Assert.Equal("pi_example", paid.SaleId);
             Assert.Equal("buyer@example.test", paid.EmailAddress);
             Assert.Equal(1, (await codes.GetDownloadCodeCollectionAsync(collection.Id, token)).AssignedCodes);
-            Assert.Equal(2, Directory.GetFiles("TestEmails").Length);
+            Assert.Equal(7.75m, paid.Postage);
+            Assert.Equal(3.25m, paid.SpecialDeliveryCost);
+            var emails = Directory.GetFiles("TestEmails");
+            Assert.Equal(2, emails.Length);
+            foreach (var file in emails)
+            {
+                var content = WebUtility.HtmlDecode(await File.ReadAllTextAsync(file, token));
+                Assert.Contains("Delivery £7.75 (tracked)", content);
+                Assert.Contains("Total £35.75", content);
+            }
             var email = Assert.Single(Directory.GetFiles("TestEmails", "*confirmation.html"));
             Assert.Contains("SYNTHETIC-1", await File.ReadAllTextAsync(email, token));
             Assert.Contains("Payment confirmed", await client.GetStringAsync(returnUrl, token));
@@ -237,7 +261,7 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
     }
 
     private static async Task<HttpStatusCode> NotifyAsync(HttpClient client, string type = "checkout.session.completed",
-        string status = "paid", int amount = 3650, string currency = "gbp", string secret = SigningSecret,
+        string status = "paid", int amount = 3575, string currency = "gbp", string secret = SigningSecret,
         bool live = false, string id = SessionId)
     {
         var body = JsonSerializer.Serialize(new

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace HypnoTech.Ecommerce.Models.Basket
@@ -5,16 +6,17 @@ namespace HypnoTech.Ecommerce.Models.Basket
     public class CheckoutDetails : BasketDetails
     {
         private readonly bool _specialDelivery;
+        private readonly HashSet<string> _discountedTypes = new HashSet<string>();
 
-        public decimal SpecialDeliveryCost => _specialDelivery ? 4.0m : 0.0m;
+        public decimal? TrackingSurcharge { get; private set; }
 
-        public bool Tracked => _specialDelivery;
+        public decimal SpecialDeliveryCost => Tracked ? TrackingSurcharge.Value : 0m;
+
+        public bool Tracked => _specialDelivery && TrackingSurcharge.HasValue;
 
         public decimal Postage { get; set; }
 
         public decimal Total => SubTotal + SpecialDeliveryCost + Postage;
-
-        private readonly List<string> _discountedTypes = new List<string>();
 
         public CheckoutDetails(bool specialDelivery)
         {
@@ -25,48 +27,32 @@ namespace HypnoTech.Ecommerce.Models.Basket
         {
             base.AddItem(summary, item);
 
-            var isDiscounted = _discountedTypes.Contains(item.SubCategory);
-
-            switch (region)
+            var rates = region switch
             {
-                case "UK":
-                    {
-                        Postage += isDiscounted
-                            ? postage.UnitedKingdom.WithOthers
-                            : postage.UnitedKingdom.Alone;
-                        break;
-                    }
-                case "EU":
-                    {
-                        Postage += isDiscounted
-                            ? postage.EuropeanUnion.WithOthers
-                            : postage.EuropeanUnion.Alone;
-                        break;
-                    }
-                case "ROW1":
-                    {
-                        Postage += isDiscounted
-                            ? postage.RestOfWorld1.WithOthers
-                            : postage.RestOfWorld1.Alone;
-                        break;
-                    }
-                case "ROW2":
-                    {
-                        Postage += isDiscounted
-                            ? postage.RestOfWorld2.WithOthers
-                            : postage.RestOfWorld2.Alone;
-                        break;
-                    }
-                case "ROW3":
-                    {
-                        Postage += isDiscounted
-                            ? postage.RestOfWorld3.WithOthers
-                            : postage.RestOfWorld3.Alone;
-                        break;
-                    }
+                "UK" => postage.UnitedKingdom,
+                "EU" => postage.EuropeanUnion,
+                "ROW1" => postage.RestOfWorld1,
+                "ROW2" => postage.RestOfWorld2,
+                "ROW3" => postage.RestOfWorld3,
+                _ => null
+            };
+
+            // Tracking is per order and requires a rate for every item in the basket.
+            if (_discountedTypes.Count == 0)
+            {
+                TrackingSurcharge = rates?.TrackingSurcharge;
+            }
+            else
+            {
+                TrackingSurcharge = TrackingSurcharge is decimal current && rates?.TrackingSurcharge is decimal next
+                    ? Math.Max(current, next) : null;
             }
 
-            _discountedTypes.Add(item.SubCategory);
+            var firstInCategory = _discountedTypes.Add(item.SubCategory);
+            if (rates != null)
+            {
+                Postage += firstInCategory ? rates.Alone : rates.WithOthers;
+            }
         }
     }
 }

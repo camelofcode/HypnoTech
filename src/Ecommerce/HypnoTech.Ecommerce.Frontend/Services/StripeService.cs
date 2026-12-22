@@ -102,6 +102,7 @@ namespace HypnoTech.Ecommerce.Frontend.Services
                     DateTime = session.Created,
                     Address = address,
                     Tracked = details.Tracked,
+                    TrackingSurcharge = details.Tracked ? details.TrackingSurcharge : null,
                     Postage = postage,
                     SubTotal = details.SubTotal,
                     Total = details.Total,

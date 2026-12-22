@@ -22,7 +22,10 @@ namespace HypnoTech.Ecommerce.Models
 
         public string Status { get; set; }
 
-        public decimal SpecialDeliveryCost => Tracked ? 5.0m : 0.0m;
+        // Postage includes the surcharge. Older orders only recorded the combined price.
+        public decimal? TrackingSurcharge { get; set; }
+
+        public decimal SpecialDeliveryCost => TrackingSurcharge ?? 0m;
 
         public bool Tracked { get; set; }
 

@@ -122,7 +122,7 @@ namespace HypnoTech.Ecommerce.Frontend.Services
                 return null;
             }
             var details = await CalculateAsync(summary, true, cancellationToken);
-            return details?.Total > 0 ? details : null;
+            return details?.Total > 0 && details.Tracked == summary.SpecialDelivery ? details : null;
         }
 
         public async Task<PaypalCreateResponse> PayAsync(

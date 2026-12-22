@@ -63,15 +63,20 @@ public abstract class EcommerceRepositoryProviderContractTests
                 unusedProfile.Id,
                 TestContext.Current.CancellationToken));
 
-            usedProfile.UnitedKingdom = new PostageRegion { Alone = 4.25m, WithOthers = 1.50m };
+            usedProfile.UnitedKingdom = new PostageRegion { Alone = 4.25m, WithOthers = 1.50m, TrackingSurcharge = 3.75m };
             await context.PostageProfileRepository.UpdateProfileAsync(
                 usedProfile,
                 TestContext.Current.CancellationToken);
-            Assert.Equal(
-                4.25m,
-                (await context.PostageProfileRepository.GetProfileAsync(
-                    "Used profile",
-                    TestContext.Current.CancellationToken)).UnitedKingdom.Alone);
+            var updated = await context.PostageProfileRepository.GetProfileAsync(
+                "Used profile", TestContext.Current.CancellationToken);
+            Assert.Equal(4.25m, updated.UnitedKingdom.Alone);
+            Assert.Equal(3.75m, updated.UnitedKingdom.TrackingSurcharge);
+            Assert.Null(updated.EuropeanUnion.TrackingSurcharge);
+
+            updated.UnitedKingdom.TrackingSurcharge = null;
+            await context.PostageProfileRepository.UpdateProfileAsync(updated, TestContext.Current.CancellationToken);
+            Assert.Null((await context.PostageProfileRepository.GetProfileForEditAsync(
+                updated.Id, TestContext.Current.CancellationToken)).UnitedKingdom.TrackingSurcharge);
         });
     }
 
@@ -91,6 +96,9 @@ public abstract class EcommerceRepositoryProviderContractTests
             ], TestContext.Current.CancellationToken);
 
             var completedOrder = CreateOrder("PAY-COMPLETE");
+            completedOrder.Tracked = true;
+            completedOrder.Postage = 8m;
+            completedOrder.TrackingSurcharge = 3.75m;
             await context.OrderRepository.SaveOrderAsync(
                 completedOrder,
                 TestContext.Current.CancellationToken);
@@ -115,6 +123,9 @@ public abstract class EcommerceRepositoryProviderContractTests
                 },
                 TestContext.Current.CancellationToken);
             Assert.Equal("COMPLETE", completed.Status);
+            Assert.True(completed.Tracked);
+            Assert.Equal(8m, completed.Postage);
+            Assert.Equal(3.75m, completed.SpecialDeliveryCost);
             Assert.Single((await context.OrderRepository.GetOrdersAsync(
                 new PagedRequest { Page = 1, PageSize = 10 },
                 TestContext.Current.CancellationToken)).Items);

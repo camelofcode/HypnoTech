@@ -263,6 +263,12 @@ form before the customer edits the order. Stripe.js loads directly from Stripe
 only on selection. See [sandbox setup](../examples/README.md#try-stripe-in-the-sandbox)
 for return URLs, notifications and the content security policy.
 
+Bind the delivery selector to `deliveryOptions` and `specialDelivery`. Show
+it when `showPostage` is true. Each option includes its quoted postage price.
+Use `formattedPostage` for standard postage and `formattedTrackingSurcharge`
+for the upgrade when selected. The server includes the upgrade in
+`formattedTotal`. See the [regional rate example](../examples/README.md#postage-profiles).
+
 Product controls publish an item summary; the engine writes its configured cart cookie
 and publishes `cart:updated`:
 

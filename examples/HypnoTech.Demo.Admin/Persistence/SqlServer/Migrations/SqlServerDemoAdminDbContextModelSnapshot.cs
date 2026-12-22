@@ -395,6 +395,10 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
                     b.Property<bool>("Tracked")
                         .HasColumnType("bit");
 
+                    b.Property<decimal?>("TrackingSurcharge")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.HasKey("PaymentId");
 
                     b.ToTable("orders", (string)null);
@@ -848,6 +852,10 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
                                 .HasPrecision(18, 2)
                                 .HasColumnType("decimal(18,2)");
 
+                            b1.Property<decimal?>("TrackingSurcharge")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("decimal(18,2)");
+
                             b1.Property<decimal>("WithOthers")
                                 .HasPrecision(18, 2)
                                 .HasColumnType("decimal(18,2)");
@@ -866,6 +874,10 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
                                 .HasColumnType("nvarchar(450)");
 
                             b1.Property<decimal>("Alone")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("decimal(18,2)");
+
+                            b1.Property<decimal?>("TrackingSurcharge")
                                 .HasPrecision(18, 2)
                                 .HasColumnType("decimal(18,2)");
 
@@ -890,6 +902,10 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
                                 .HasPrecision(18, 2)
                                 .HasColumnType("decimal(18,2)");
 
+                            b1.Property<decimal?>("TrackingSurcharge")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("decimal(18,2)");
+
                             b1.Property<decimal>("WithOthers")
                                 .HasPrecision(18, 2)
                                 .HasColumnType("decimal(18,2)");
@@ -911,6 +927,10 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
                                 .HasPrecision(18, 2)
                                 .HasColumnType("decimal(18,2)");
 
+                            b1.Property<decimal?>("TrackingSurcharge")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("decimal(18,2)");
+
                             b1.Property<decimal>("WithOthers")
                                 .HasPrecision(18, 2)
                                 .HasColumnType("decimal(18,2)");
@@ -929,6 +949,10 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
                                 .HasColumnType("nvarchar(450)");
 
                             b1.Property<decimal>("Alone")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("decimal(18,2)");
+
+                            b1.Property<decimal?>("TrackingSurcharge")
                                 .HasPrecision(18, 2)
                                 .HasColumnType("decimal(18,2)");
 

@@ -1,0 +1,86 @@
+@using System.Globalization
+@using HypnoTech.Ecommerce.Models
+@model PostageProfile
+@{
+    var adding = string.IsNullOrEmpty(Model.Id);
+    var inline = ViewContext.RouteData.Values["action"]?.ToString() == "Index";
+    var action = adding ? "Add" : "Edit";
+    var regions = new[]
+    {
+        ("United Kingdom", nameof(Model.UnitedKingdom), Model.UnitedKingdom),
+        ("European Union", nameof(Model.EuropeanUnion), Model.EuropeanUnion),
+        ("Rest of World 1", nameof(Model.RestOfWorld1), Model.RestOfWorld1),
+        ("Rest of World 2", nameof(Model.RestOfWorld2), Model.RestOfWorld2),
+        ("Rest of World 3", nameof(Model.RestOfWorld3), Model.RestOfWorld3)
+    };
+}
+<form method="post" action="/Settings/PostageProfiles/@action" class="postage-form">
+    @Html.AntiForgeryToken()
+    @if (adding)
+    {
+        <div class="form-group">
+            <label for="profile-name">Profile name</label>
+            <input id="profile-name" class="form-control" name="Name" value="@Model.Name" required pattern=".*\S.*" />
+        </div>
+    }
+    else
+    {
+        <input type="hidden" name="Id" value="@Model.Id" />
+        <input type="hidden" name="Name" value="@Model.Name" />
+    }
+
+    @foreach (var (title, name, rates) in regions)
+    {
+        var prefix = $"{Model.Id ?? "new"}-{name}";
+        var tracked = rates?.TrackingSurcharge.HasValue == true;
+        <fieldset class="mb-3 border-bottom">
+            <legend class="h5">@title</legend>
+            <div class="form-row">
+                <div class="form-group col-6 col-md-4">
+                    <label for="@prefix-first">First item (£)</label>
+                    <input id="@prefix-first" class="form-control" name="@(name).Alone" type="number" step="0.01" min="0.01" required
+                           value="@rates?.Alone.ToString("F2", CultureInfo.InvariantCulture)" />
+                </div>
+                <div class="form-group col-6 col-md-4">
+                    <label for="@prefix-additional">Additional item (£)</label>
+                    <input id="@prefix-additional" class="form-control" name="@(name).WithOthers" type="number" step="0.01" min="0.01" required
+                           value="@rates?.WithOthers.ToString("F2", CultureInfo.InvariantCulture)" />
+                </div>
+                <div class="form-group col-md-4">
+                    <div class="form-check mb-2">
+                        <input id="@prefix-enabled" class="form-check-input" type="checkbox" checked="@tracked" aria-controls="@prefix-surcharge" />
+                        <label class="form-check-label" for="@prefix-enabled">Offer tracked delivery</label>
+                    </div>
+                    <div class="input-group" hidden="@(!tracked)">
+                        <div class="input-group-prepend">
+                            <label class="input-group-text" for="@prefix-surcharge">Surcharge (£)</label>
+                        </div>
+                        <input id="@prefix-surcharge" class="form-control" name="@(name).TrackingSurcharge" type="number" step="0.01" min="0.01" required
+                               disabled="@(!tracked)" value="@rates?.TrackingSurcharge?.ToString("F2", CultureInfo.InvariantCulture)" />
+                    </div>
+                </div>
+            </div>
+        </fieldset>
+    }
+
+    <div class="d-flex flex-wrap align-items-center">
+        <button type="submit" class="btn btn-dark mr-2">Save</button>
+        @if (inline)
+        {
+            <button type="reset" class="btn btn-light">Cancel</button>
+            @if (!adding && Model.CanDelete)
+            {
+                <button type="button" class="btn btn-outline-danger ml-auto" data-id="@Model.Id" data-title="@Model.Name"
+                        data-toggle="modal" data-target="#deleteModal">Delete</button>
+            }
+            else if (!adding)
+            {
+                <small class="text-muted ml-auto">In use by merchandise</small>
+            }
+        }
+        else
+        {
+            <a href="/Settings/PostageProfiles" class="btn btn-light">Cancel</a>
+        }
+    </div>
+</form>

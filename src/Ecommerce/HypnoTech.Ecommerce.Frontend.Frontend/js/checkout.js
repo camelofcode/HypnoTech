@@ -52,14 +52,33 @@ function CheckoutViewModel(countries) {
         self.countries.push(new CountryViewModel(countries[j]));
     }
 
-    self.deliveryOptions = ko.observableArray([new DeliveryOptionsViewModel("Standard Delivery", false), new DeliveryOptionsViewModel("Tracked Delivery (+£4.00)", true)]);
-
-
+    self.deliveryOptions = ko.observableArray([]);
     self.specialDelivery = ko.observable(false);
-
+    self.trackingSurcharge = ko.observable(null);
     self.showPostage = ko.pureComputed(function () {
-        return self.countryCode() !== null;
+        return self.deliveryOptions().length > 0;
     });
+
+    self.formattedTrackingSurcharge = ko.pureComputed(function () {
+        return utilities.formatCurrency(self.trackingSurcharge() || 0);
+    });
+
+    function updateDelivery(quote) {
+        var options = [];
+        var surcharge = quote ? quote.trackingSurcharge : null;
+        self.trackingSurcharge(surcharge);
+        self.postage(quote ? quote.postage : 0);
+        self.total(quote ? quote.total : 0);
+        if (quote) {
+            options.push(new DeliveryOptionsViewModel("Standard delivery (" + self.formattedPostage() + ")", false));
+            if (surcharge != null) {
+                var tracked = utilities.formatCurrency(quote.postage + surcharge);
+                options.push(new DeliveryOptionsViewModel("Tracked delivery (" + tracked + ")", true));
+            }
+        }
+        self.specialDelivery(!!(quote && quote.tracked));
+        self.deliveryOptions(options);
+    }
 
     self.formattedSubtotal = ko.pureComputed(function () {
         return utilities.formatCurrency(self.subTotal());
@@ -80,8 +99,8 @@ function CheckoutViewModel(countries) {
             quoteRequest.abort();
         }
         var cart = readCartFromCookie();
-        var hasCountry = self.countryCode() !== null;
-        if (cart) {
+        var hasCountry = !!self.countryCode();
+        if (cart && cart.length) {
             self.calculating(true);
             quoteRequest = ajax.post(hasCountry ? "/Checkout/GetDetails" : "/Basket/GetDetails",
                 {
@@ -89,22 +108,24 @@ function CheckoutViewModel(countries) {
                     countryCode: self.countryCode(),
                     items: cart
                 }).done(function (data) {
+                    if (!data) {
+                        updateDelivery(null);
+                        return;
+                    }
                     self.items([]);
                     for (var i = 0; i < data.items.length; i++) {
                         self.items.push(new CheckoutItemViewModel(data.items[i]));
                     }
 
                     self.subTotal(data.subTotal);
-                    if (hasCountry) {
-                        self.postage(data.postage);
-                        self.total(data.total);
-                    }
-
+                    updateDelivery(hasCountry ? data : null);
             }).always(function () {
                 self.calculating(false);
             });
         } else {
             self.items([]);
+            self.subTotal(0);
+            updateDelivery(null);
         }
     }
 
@@ -215,7 +236,7 @@ function CheckoutViewModel(countries) {
             optionId: item.optionId()
         });
         writeCartToCookie(cart);
-        populateCheckout();
+        events.trigger("cart:updated");
     };
 
     self.removeAll = function (item) {
@@ -229,7 +250,7 @@ function CheckoutViewModel(countries) {
         if (cart) {
             for (var i = 0; i < cart.length; i++) {
                 var cartItem = cart[i];
-                if (cartItem.merchId === item.merchId() && cartItem.optionId === item.optionId()) {
+                if (matchesCartItem(cartItem, item)) {
                     if (removeOne && oneRemoved) {
                         updatedCart.push(cartItem);
                     } else {
@@ -243,13 +264,13 @@ function CheckoutViewModel(countries) {
                 }
             }
             writeCartToCookie(updatedCart);
-            populateCheckout();
+            events.trigger("cart:updated");
         }
     };
 
     self.clearCart = function () {
         writeCartToCookie([]);
-        populateCheckout();
+        events.trigger("cart:updated");
     };
 
     events.on("cart:updated", function () {
@@ -264,7 +285,9 @@ function CheckoutViewModel(countries) {
     });
 
     self.specialDelivery.subscribe(function () {
-        populateCheckout();
+        if (!self.calculating() && self.trackingSurcharge() != null) {
+            populateCheckout();
+        }
     });
 
     $(document).ready(function () {

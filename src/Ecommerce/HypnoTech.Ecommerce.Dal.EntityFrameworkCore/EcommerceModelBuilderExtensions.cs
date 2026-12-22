@@ -58,6 +58,7 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
                 entity.HasKey(order => order.PaymentId);
                 entity.Property(order => order.PaymentId).ValueGeneratedNever();
                 entity.Ignore(order => order.SpecialDeliveryCost);
+                entity.Property(order => order.TrackingSurcharge).HasPrecision(18, 2);
                 entity.Ignore(order => order.PostageDisplay);
                 entity.Ignore(order => order.TotalDisplay);
                 entity.Ignore(order => order.SubTotalDisplay);
@@ -107,6 +108,7 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
         {
             region.Property(value => value.Alone).HasPrecision(18, 2);
             region.Property(value => value.WithOthers).HasPrecision(18, 2);
+            region.Property(value => value.TrackingSurcharge).HasPrecision(18, 2);
         }
 
         private static ValueComparer<List<string>> StringListComparer()

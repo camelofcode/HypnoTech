@@ -170,6 +170,25 @@ The initial Phase 4 preview used the database name `hypnotech_demo`. The correct
 example uses `hypnotech_demo_lantern`, so an existing named volume receives the revised
 seed without deleting the earlier preview database. The full reset below removes both.
 
+## Postage profiles
+
+Open [Settings → Postage profiles](http://localhost:5101/Settings/PostageProfiles)
+and expand a profile to edit its regional rates. Tick **Offer tracked delivery**
+for a region, enter the surcharge and save. Checkout offers tracking when every
+item has a surcharge for that destination. It adds the highest surcharge once.
+
+With a fresh example database, add one risograph and two copies of Listening room
+field notes. UK standard delivery is £6.00 (£3.50 + £2.00 + £0.50). Tracked
+delivery is £10.00, including the higher £4.00 surcharge. Switch to France to
+see standard delivery only. Enable tracking for **Large letter → European Union**
+and reselect France to see the new choice.
+
+The seed runs on empty collections. Existing demo profiles keep their prices
+and start with tracking off. The shared country list controls the destinations
+offered by both payment methods. A UK-only store lists just United Kingdom
+with code `GB` and region `UK`. Stripe's **Shipping Countries** can further
+restrict Stripe payments without changing the checkout dropdown.
+
 ## Payment settings
 
 Open **Settings → Configuration** in Admin. Lantern House shows PayPal and

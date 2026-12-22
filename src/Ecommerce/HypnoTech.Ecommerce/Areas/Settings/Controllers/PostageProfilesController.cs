@@ -45,7 +45,7 @@ namespace HypnoTech.Ecommerce.Areas.Settings.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Add(PostageProfile profile)
         {
-            var message = profile.Validate();
+            var message = ModelState.IsValid ? profile.Validate() : "Enter valid postage prices.";
             if (!string.IsNullOrEmpty(message))
             {
                 _flashMessage.Danger(message);
@@ -68,7 +68,7 @@ namespace HypnoTech.Ecommerce.Areas.Settings.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(PostageProfile profile)
         {
-            var message = profile.Validate();
+            var message = ModelState.IsValid ? profile.Validate() : "Enter valid postage prices.";
             if (!string.IsNullOrEmpty(message))
             {
                 _flashMessage.Danger(message);
