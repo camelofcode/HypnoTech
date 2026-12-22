@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using HypnoTech.Ecommerce.Frontend.Services.Interfaces;
 using HypnoTech.Ecommerce.Models;
 using HypnoTech.Ecommerce.Models.Basket;
@@ -45,6 +46,36 @@ namespace HypnoTech.Ecommerce.Frontend.Controllers
             }
 
             return Ok(response);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [SkipStatusCodePages]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> PayWithStripe(CheckoutSummary summary, PostageAddress address)
+        {
+            return Ok(await _checkoutService.PayWithStripeAsync(summary, address, HttpContext.RequestAborted));
+        }
+
+        [HttpPost]
+        [SkipStatusCodePages]
+        [IgnoreAntiforgeryToken]
+        public async Task<IActionResult> StripeWebhook()
+        {
+            using var reader = new StreamReader(Request.Body);
+            var body = await reader.ReadToEndAsync(HttpContext.RequestAborted);
+            return await _checkoutService.StripeWebhookAsync(
+                body, Request.Headers["Stripe-Signature"], HttpContext.RequestAborted)
+                ? Ok() : BadRequest();
+        }
+
+        [HttpGet]
+        [SkipStatusCodePages]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> StripeReturn([FromQuery(Name = "session_id")] string sessionId)
+        {
+            var status = await _checkoutService.GetStripeOrderStatusAsync(sessionId, HttpContext.RequestAborted);
+            return status == null ? NotFound() : View(model: status);
         }
 
         public async Task<IActionResult> Complete(string payerId, string paymentId)

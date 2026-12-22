@@ -13,6 +13,8 @@ namespace HypnoTech.Ecommerce.Frontend.Startup
             services.AddTransient<IBasketService, BasketService>();
             services.AddTransient<ICheckoutService, CheckoutService>();
             services.AddTransient<IPayPalService, PayPalService>();
+            services.AddTransient<IStripeService, StripeService>();
+            services.AddScoped<CheckoutConfiguration>();
             services.UseEmails();
             services.Configure<ECommerceOptions>(configuration.GetSection("ecommerce"));
         }

@@ -1,0 +1,31 @@
+@model string
+@{
+    ViewData["Title"] = "Sandbox checkout";
+    var paid = Model is "COMPLETE" or "SHIPPED";
+}
+<header class="page-header">
+    <span class="eyebrow">Sandbox checkout</span>
+    @if (paid)
+    {
+        <h1>Payment confirmed</h1>
+        <p>Thank you. Your test order is complete.</p>
+        <a class="button button-primary" href="/">Return home</a>
+    }
+    else if (Model == "CANCELLED")
+    {
+        <h1>Payment cancelled</h1>
+        <a class="button button-primary" href="/Checkout">Return to checkout</a>
+    }
+    else
+    {
+        <h1>Waiting for payment confirmation</h1>
+        <p>We haven’t received a payment confirmation yet. Check again before making another payment.</p>
+        <a class="button button-primary" href="">Check again</a>
+    }
+</header>
+@section Scripts {
+    @if (paid)
+    {
+        <script>events.trigger("cart:clear");</script>
+    }
+}

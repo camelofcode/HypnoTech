@@ -79,7 +79,7 @@
             </td>
         </tr>
         <tr>
-            <td class="bg-light"><strong>Paypal Info</strong></td>
+            <td class="bg-light"><strong>@Model.PaymentProvider Info</strong></td>
             <td>
                 <div class="row">
                     <div class="col">
@@ -89,14 +89,17 @@
                         <strong class="text-monospace">@Model.PaymentId</strong>
                     </div>
                 </div>
-                <div class="row">
-                    <div class="col">
-                        <strong>Payer Id</strong>
+                @if (!string.IsNullOrEmpty(Model.PayerId))
+                {
+                    <div class="row">
+                        <div class="col">
+                            <strong>Payer Id</strong>
+                        </div>
+                        <div class="col text-right">
+                            <strong class="text-monospace">@Model.PayerId</strong>
+                        </div>
                     </div>
-                    <div class="col text-right">
-                        <strong class="text-monospace">@Model.PayerId</strong>
-                    </div>
-                </div>
+                }
                 <div class="row">
                     <div class="col">
                         <strong>Sale Id</strong>
@@ -111,7 +114,7 @@
             <td colspan="2" class="text-right">
                 <form action="/Settings/Order/MarkAsShipped/@Model.PaymentId" method="POST">
                     <button type="button" class="btn btn-secondary">Cancel</button>
-                    <a href="@Model.SaleUrl" class="btn btn-outline-dark">View Paypal Order</a>
+                    <a href="@Model.SaleUrl" class="btn btn-outline-dark">View @Model.PaymentProvider Order</a>
                     @Html.AntiForgeryToken()
                     <button type="submit" class="btn btn-dark">Mark as Posted</button>
                 </form>

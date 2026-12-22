@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{Title}}</title></head>
+<body>
+<h1>{{Header}}</h1>
+<p>{{IntroLine}}</p>
+<p>{{Body}}</p>
+<ul>{{#each Order.Items}}<li>{{Quantity}} × {{Item}} at {{RowPriceDisplay}} each</li>{{/each}}</ul>
+<p>Delivery {{Order.PostageDisplay}}{{#if Order.Tracked}} (tracked){{/if}}</p>
+<p><strong>Total {{Order.TotalDisplay}}</strong></p>
+<p>{{Order.Address.Name}}<br>{{Order.Address.Address1}}<br>
+{{#if Order.Address.Address2}}{{Order.Address.Address2}}<br>{{/if}}
+{{Order.Address.Town}}, {{Order.Address.Region}} {{Order.Address.PostalCode}}<br>{{Order.Address.Country}}</p>
+{{#each DownloadCodes}}<p><a href="{{RedemptionUrl}}">{{Name}}</a> — {{Code}}</p>{{/each}}
+<p>{{FooterText}}</p>
+</body>
+</html>

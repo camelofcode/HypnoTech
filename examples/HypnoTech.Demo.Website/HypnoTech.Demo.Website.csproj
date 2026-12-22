@@ -6,6 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Content Include="EmailTemplates/**/*.hbs" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../HypnoTech.Demo.Models/HypnoTech.Demo.Models.csproj" />
     <ProjectReference Include="../../src/Ecommerce/HypnoTech.Ecommerce.Frontend/HypnoTech.Ecommerce.Frontend.csproj" />
     <ProjectReference Include="../../src/Frontend/HypnoTech.Frontend/HypnoTech.Frontend.csproj" />

@@ -1660,11 +1660,17 @@ function CheckoutViewModel(countries) {
         return utilities.formatCurrency(self.total());
     });
 
+    var quoteRequest;
+    self.calculating = ko.observable(false);
     function populateCheckout() {
+        if (quoteRequest) {
+            quoteRequest.abort();
+        }
         var cart = readCartFromCookie();
         var hasCountry = self.countryCode() !== null;
         if (cart) {
-            ajax.post(hasCountry ? "/Checkout/GetDetails" : "/Basket/GetDetails",
+            self.calculating(true);
+            quoteRequest = ajax.post(hasCountry ? "/Checkout/GetDetails" : "/Basket/GetDetails",
                 {
                     specialDelivery: self.specialDelivery(),
                     countryCode: self.countryCode(),
@@ -1681,6 +1687,8 @@ function CheckoutViewModel(countries) {
                         self.total(data.total);
                     }
 
+            }).always(function () {
+                self.calculating(false);
             });
         } else {
             self.items([]);
@@ -1688,44 +1696,99 @@ function CheckoutViewModel(countries) {
     }
 
     self.processing = ko.observable(false);
-    self.payWithPaypal = function () {
+    self.paymentError = ko.observable("");
+    self.stripeActive = ko.observable(false);
+    var embeddedCheckout;
+
+    function paymentFailed(message) {
+        self.processing(false);
+        self.paymentError(message);
+        if (!document.getElementById("payment-error")) {
+            $("<span class='text-danger d-block'>").text(message).insertAfter("#zip");
+        }
+    }
+
+    function pay(url, onSuccess) {
+        if (self.processing() || self.calculating()) {
+            return;
+        }
         $("#zip ~ .text-danger").remove();
-        //validate
+        self.paymentError("");
         if (self.errors().length > 0) {
             self.errors.showAllMessages();
             return;
         }
         var cart = readCartFromCookie();
-        if (cart) {
-            self.processing(true);
-            ajax.post("/Checkout/Pay", {
-                summary: {
-                    specialDelivery: self.specialDelivery(),
-                    countryCode: self.countryCode(),
-                    items: cart
-                },
-                address: {
-                    name: self.name(),
-                    address1: self.address1(),
-                    address2: self.address2(),
-                    town: self.town(),
-                    countryCode: self.countryCode(),
-                    postalCode: self.postalCode(),
-                    region: self.region()
-                },
-                __RequestVerificationToken: document.getElementsByName("__RequestVerificationToken")[0].value
-            }).done(function (data) {
-                if (data.status === "SUCCESS") {
-                    Cookies.set("paypal_payment_id", data.order.paymentId);
-                    window.location = data.redirectUrl;
-                } else {
-                    self.processing(false);
-                    $("#zip").after("<span class='text-danger d-block'>" + data.validationMessage + "</span>");
-                }
-            });
-        } else {
+        if (!cart || !cart.length) {
             self.items([]);
+            return;
         }
+        self.processing(true);
+        ajax.post(url, {
+            summary: {
+                specialDelivery: self.specialDelivery(),
+                countryCode: self.countryCode(),
+                items: cart
+            },
+            address: {
+                name: self.name(),
+                address1: self.address1(),
+                address2: self.address2(),
+                town: self.town(),
+                countryCode: self.countryCode(),
+                postalCode: self.postalCode(),
+                region: self.region()
+            }
+        }).done(function (data) {
+            if (data.status === "SUCCESS") {
+                onSuccess(data);
+            } else {
+                paymentFailed(data.validationMessage);
+            }
+        }).fail(function () {
+            paymentFailed("Could not start payment. Please try again.");
+        });
+    }
+
+    self.payWithPaypal = function () {
+        pay("/Checkout/Pay", function (data) {
+            Cookies.set("paypal_payment_id", data.order.paymentId);
+            window.location = data.redirectUrl;
+        });
+    };
+
+    self.payWithStripe = function () {
+        pay("/Checkout/PayWithStripe", async function (data) {
+            try {
+                if (!window.Stripe) {
+                    await new Promise(function (resolve, reject) {
+                        var script = document.createElement("script");
+                        script.src = "https://js.stripe.com/endive/stripe.js";
+                        script.onload = resolve;
+                        script.onerror = reject;
+                        document.head.appendChild(script);
+                    });
+                }
+                embeddedCheckout = await window.Stripe(data.publishableKey).createEmbeddedCheckoutPage({
+                    fetchClientSecret: async function () { return data.clientSecret; }
+                });
+                self.stripeActive(true);
+                embeddedCheckout.mount("#stripe-checkout");
+                document.getElementById("stripe-checkout").scrollIntoView();
+            } catch (error) {
+                self.editDelivery();
+                paymentFailed("Could not load Stripe. Check your connection and try again.");
+            }
+        });
+    };
+
+    self.editDelivery = function () {
+        if (embeddedCheckout) {
+            embeddedCheckout.destroy();
+            embeddedCheckout = null;
+        }
+        self.stripeActive(false);
+        self.processing(false);
     };
 
     self.decreaseQuantity = function (item) {
@@ -1775,6 +1838,13 @@ function CheckoutViewModel(countries) {
         writeCartToCookie([]);
         populateCheckout();
     };
+
+    events.on("cart:updated", function () {
+        if (self.stripeActive()) {
+            self.editDelivery();
+        }
+        populateCheckout();
+    });
 
     self.countryCode.subscribe(function () {
         populateCheckout();

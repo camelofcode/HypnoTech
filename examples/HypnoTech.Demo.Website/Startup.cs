@@ -7,6 +7,7 @@ using HypnoTech.Demo.Website.Persistence;
 using HypnoTech.Demo.Website.Services;
 using HypnoTech.Ecommerce.Dal.EntityFrameworkCore;
 using HypnoTech.Ecommerce.Dal.MongoDb;
+using HypnoTech.Ecommerce.Frontend.Services;
 using HypnoTech.Ecommerce.Frontend.Startup;
 using HypnoTech.EntityFrameworkCore.PostgreSql;
 using HypnoTech.EntityFrameworkCore.SqlServer;
@@ -43,6 +44,7 @@ public sealed class Startup
         services.UseHypnoTech(Environment);
         services.AddMediaFrontend<DemoAudioTrackEnrichmentService>(Configuration);
         services.AddEcommerce(Configuration);
+        services.AddScoped<CheckoutConfiguration, DemoPaymentSafety>();
 
         switch (Configuration.GetValue("Demo:Provider", "MongoDb"))
         {
@@ -107,7 +109,9 @@ public sealed class Startup
     {
         app.Use(async (context, next) =>
         {
-            if (DemoPaymentSafety.IsRealPaymentPath(context.Request.Path))
+            if (DemoPaymentSafety.IsRealPaymentPath(context.Request.Path) &&
+                !CheckoutConfiguration.PaypalEnabled((await context.RequestServices
+                    .GetRequiredService<CheckoutConfiguration>().GetAsync(context.RequestAborted)).Paypal))
             {
                 context.Response.StatusCode = StatusCodes.Status410Gone;
                 await context.Response.WriteAsync(

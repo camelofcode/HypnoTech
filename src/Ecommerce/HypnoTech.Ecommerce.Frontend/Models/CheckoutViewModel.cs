@@ -6,6 +6,10 @@ namespace HypnoTech.Ecommerce.Frontend.Models
 {
     public class CheckoutViewModel
     {
+        public bool PaypalEnabled { get; init; }
+
+        public bool StripeEnabled { get; init; }
+
         public List<Country> Countries { get; }
 
         public CheckoutViewModel(List<Country> countries)

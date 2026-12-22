@@ -254,6 +254,15 @@ boundary. Synchronize `aria-expanded` and `aria-hidden` when the host opens or c
 the drawer. Lantern House also opens the basket after `cart:addItem` on wider screens,
 closes it on `cart:emptied`, and makes its player and basket drawers mutually exclusive.
 
+The [example checkout](../examples/HypnoTech.Demo.Website/Views/Checkout/Index.cshtml)
+uses one delivery form. Render the `payWithPaypal` and `payWithStripe` buttons
+according to `CheckoutViewModel.PaypalEnabled` and `StripeEnabled`. Keep the
+antiforgery input and the `hypnotech-checkout-config` tag helper. For Stripe, add
+a `#stripe-checkout` container and use `editDelivery` to destroy the embedded
+form before the customer edits the order. Stripe.js loads directly from Stripe
+only on selection. See [sandbox setup](../examples/README.md#try-stripe-in-the-sandbox)
+for return URLs, notifications and the content security policy.
+
 Product controls publish an item summary; the engine writes its configured cart cookie
 and publishes `cart:updated`:
 

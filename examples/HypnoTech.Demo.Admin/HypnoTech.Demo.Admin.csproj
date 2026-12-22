@@ -10,6 +10,7 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+    <Content Include="EmailTemplates/**/*.hbs" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../HypnoTech.Demo.Models/HypnoTech.Demo.Models.csproj" />
     <ProjectReference Include="../../src/Cms/HypnoTech.Cms/HypnoTech.Cms.csproj" />
     <ProjectReference Include="../../src/Ecommerce/HypnoTech.Ecommerce/HypnoTech.Ecommerce.csproj" />

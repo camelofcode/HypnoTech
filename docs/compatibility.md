@@ -93,8 +93,17 @@ publishable key, secret or restricted API key and webhook signing secret for
 the selected mode. [Lantern House](../examples/README.md#payment-settings)
 uses dummy values to test both modes. The return URL can
 include `{CHECKOUT_SESSION_ID}`. Enter the currency as a three-letter code and
-shipping destinations as comma-separated two-letter country codes. These are
-settings for the planned embedded checkout. Saving them does not contact Stripe.
+shipping destinations as comma-separated two-letter country codes. Saving settings does not contact Stripe.
+The [sandbox walkthrough](../examples/README.md#try-stripe-in-the-sandbox)
+covers the local webhook listener and the shared delivery form.
+
+The checkout keeps the PayPal routes and adds `PayWithStripe`, `StripeWebhook`
+and `StripeReturn` under `/Checkout`. No new order columns or BSON fields are
+required. The Checkout Session ID occupies `PaymentId` and the PaymentIntent
+ID occupies `SaleId`. The admin identifies Stripe by its `cs_` session prefix.
+Both built-in repositories condition completion and cancellation on
+`Status == "CREATED"`. Custom repositories must return null when another
+caller already completed or cancelled the order to prevent duplicate fulfilment.
 
 Payment secrets remain in the configuration database. The initial page and
 CMS JSON downloads omit their values. An administrator with the `config` role

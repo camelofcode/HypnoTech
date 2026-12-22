@@ -15,7 +15,7 @@ repository. Nothing was copied or adapted from a production client site.
 - Articles, events, ordered artist profiles, the platform audio player, uploaded
   images/files, local MP4 video, CMS-managed YouTube video with a lightbox, photo
   galleries, merchandise categories, product options, postage profiles, and the
-  platform basket and calculation-only checkout.
+  platform basket and checkout with optional sandbox payments.
 - Database-backed navigation that the admin Features screen can enable, rename, and
   reorder, plus editable site, email, PayPal and Stripe settings.
 - A responsive original website exercised by focused Playwright desktop and mobile
@@ -43,7 +43,8 @@ repository. Nothing was copied or adapted from a production client site.
 - Podman
 
 No Node.js build is required to run the example. Its generated development and
-minified browser assets are committed and self-hosted. Contributors changing files in
+minified browser assets are committed and self-hosted. Embedded Checkout loads
+Stripe.js directly from Stripe when the buyer chooses Stripe. Contributors changing files in
 `HypnoTech.Demo.Website.Frontend` regenerate them with `npm run build:frontend` and
 verify them with `npm run check:frontend` from the repository root.
 
@@ -196,22 +197,64 @@ Save the Sandbox values, switch to Live and reload. Like PayPal, Stripe has
 one set of credentials. Switching mode leaves those values unchanged. Click
 **Reveal** to check a stored secret and **Hide** to mask it again. Replace the
 values with the Live examples, then switch back to Sandbox and reload to
-verify that the replacements persist. Checkout only calculates totals in both modes.
+verify that the replacements persist. Dummy keys test the settings UI only.
+Leave Stripe disabled until you have matching sandbox credentials.
 
 See [payment provider configuration](../docs/compatibility.md#payment-provider-configuration)
 for provider selection and database upgrades.
 
+## Try Stripe in the sandbox
+
+The storefront calculates totals by default. It accepts sandbox payments only.
+The admin mode switches still work in both directions. Keep **Enable Emails**
+off to save rendered HTML under each host’s local `TestEmails/` folder.
+
+1. Start Lantern House and sign in to the [local admin](http://localhost:5101/Settings/Config).
+   Use a separate local database. The demo has a publicly documented admin password.
+2. In **Settings → Configuration → Stripe**, select Sandbox. Enter the publishable
+   and secret keys for the same sandbox. A restricted key needs permission to create
+   Checkout Sessions. Use GBP to match the shop prices. Leave **Return URL** empty
+   for the default `http://localhost:5100/Checkout/StripeReturn?session_id={CHECKOUT_SESSION_ID}`.
+   Leave **Shipping Countries** empty to allow the demo countries or enter codes such as `GB, FR`.
+3. For local notifications, [install the Stripe CLI](https://docs.stripe.com/stripe-cli/install)
+   and connect it to the same sandbox. Keep the listener running.
+
+   ```bash
+   stripe login
+   stripe listen --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired --forward-to http://localhost:5100/Checkout/StripeWebhook
+   ```
+
+4. Save the [listener’s signing secret](https://docs.stripe.com/cli/listen)
+   in **Webhook Signing Secret** and enable Stripe. The CLI supplies its own
+   `whsec_…` value. A Dashboard endpoint has a different signing secret.
+5. In the [shop](http://localhost:5100/Shop), add a product, review delivery,
+   enter a fictional address and choose **Pay with Stripe**. Use
+   [Stripe test details](https://docs.stripe.com/testing) in the embedded form.
+6. Check **Settings → Orders** after the signed payment notification arrives.
+   The return page reports the current order status. If it is still waiting,
+   check the CLI response and refresh. The return page cannot confirm a payment.
+
+PayPal uses the same delivery form. To show both buttons, configure the PayPal
+sandbox client ID and secret, completion URL `http://localhost:5100/Checkout/Complete`,
+cancellation URL `http://localhost:5100/Checkout/Cancelled` and sandbox sales URL.
+The existing PayPal routes return HTTP 410 until sandbox checkout is configured.
+
 ## Payment safety
 
-The example recalculates basket, option, postage, tracked-delivery, and total values on
-the server using the Ecommerce engine. It never creates an order or contacts PayPal,
-Stripe, or any other provider.
+The checkout sends product IDs, options and delivery details to the server. The
+engine recalculates the total and passes the address to Stripe as payment shipping
+information. It saves a normal `CREATED` order with the Stripe Checkout Session ID
+before the browser mounts the form. Card details go directly to Stripe.
+The [embedded Checkout script](https://docs.stripe.com/checkout/embedded/quickstart)
+is the exception to the self-hosted asset convention. See the example website’s
+`ContentSecurityPolicy` entries for the Stripe origins.
 
-Legacy payment, completion, and cancellation routes return HTTP 410 before MVC can
-invoke a payment service. The visible checkout stopping point explicitly confirms that
-no payment, email, download code, order, or fulfilment action occurred. A reusable
-Development/Test-only mock provider is recorded as deferred work in
-[`../ecommerce-payments-plan.md`](../ecommerce-payments-plan.md).
+Only a signed, paid session with the expected amount, currency and mode can
+complete an order. Delayed payments stay pending. Expiry or final failure cancels
+a pending order. Duplicate callbacks cannot assign additional download codes or
+send a second set of emails. As in PayPal, fulfilment runs after the status update.
+An interruption during fulfilment needs manual review. Automated tests use
+synthetic credentials and local responses for both providers.
 
 ## Reset local demo data
 

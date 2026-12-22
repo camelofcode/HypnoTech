@@ -23,6 +23,6 @@
         <h2>Summary</h2>
         <dl><div class="total"><dt>Items</dt><dd data-bind="text: formattedSubtotal">£0.00</dd></div></dl>
         <a class="button button-primary" asp-controller="Checkout" asp-action="Index" data-bind="css: { disabled: items().length === 0 }">Review demo checkout</a>
-        <div class="checkout-safety is-visible" data-testid="demo-checkout-safety"><strong>No payment provider is connected.</strong><p>The checkout demonstrates calculation only.</p></div>
+        <div class="checkout-safety is-visible" data-testid="demo-checkout-safety"><strong>Demo orders only.</strong><p>No real payments or deliveries.</p></div>
     </aside>
 </section>

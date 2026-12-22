@@ -1,0 +1,325 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Threading.Tasks;
+using HtmlAgilityPack;
+using HypnoTech.Common.Dal.Repositories;
+using HypnoTech.Common.Models.Settings;
+using HypnoTech.Ecommerce.Dal.Repositories;
+using HypnoTech.Ecommerce.Frontend.Services;
+using HypnoTech.Ecommerce.Frontend.Services.Interfaces;
+using HypnoTech.Ecommerce.Models;
+using HypnoTech.Ecommerce.Models.Basket;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using MongoDB.Bson;
+using MongoDB.Driver;
+using Stripe;
+using File = System.IO.File;
+using Xunit;
+
+namespace HypnoTech.Demo.IntegrationTests;
+
+public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<DemoMongoFixture>
+{
+    private const string SigningSecret = "whsec_synthetic";
+    private const string SessionId = "cs_test_checkout";
+
+    private static StripeConfig Settings() => new()
+    {
+        Enabled = true, Currency = "GBP", AllowedShippingCountries = "GB, FR",
+        WebhookSecret = SigningSecret, SecretKey = "sk_test_local", PublishableKey = "pk_test_local"
+    };
+
+    [Fact]
+    public async Task Sandbox_checkout_saves_priced_order_and_fulfils_only_after_a_signed_paid_event()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var root = Directory.CreateTempSubdirectory("lantern-checkout-").FullName;
+        var previousDirectory = Directory.GetCurrentDirectory();
+        var dbName = $"checkout_{Guid.NewGuid():N}";
+        var db = new MongoClient($"mongodb://{mongo.Host}:{mongo.Port}").GetDatabase(dbName);
+        var requests = new ConcurrentQueue<(string Auth, string Key, IFormCollection Form)>();
+        await using var api = await StartApiAsync(async context =>
+        {
+            requests.Enqueue((context.Request.Headers.Authorization, context.Request.Headers["Idempotency-Key"],
+                await context.Request.ReadFormAsync(context.RequestAborted)));
+            await context.Response.WriteAsJsonAsync(new
+            {
+                id = SessionId, @object = "checkout.session", amount_total = 3650, currency = "gbp",
+                created = 1780000000, client_secret = "cs_test_checkout_secret_example"
+            }, context.RequestAborted);
+        });
+
+        try
+        {
+            HypnoTech.Cms.FormClassMapping.Maps.Clear();
+            Directory.SetCurrentDirectory(AppContext.BaseDirectory);
+            string[] args =
+            [
+                $"--Mongo:Server={mongo.Host}", $"--Mongo:Port={mongo.Port}", $"--Mongo:Database={dbName}",
+                $"--UploadPath={root}/uploads", "--Demo:SeedOnStartup=true", "--urls=http://127.0.0.1:0"
+            ];
+            using var admin = Admin.Program.CreateHostBuilder(args)
+                .ConfigureWebHost(web => web.UseContentRoot(AppContext.BaseDirectory).UseEnvironment(Environments.Development))
+                .Build();
+            await admin.StartAsync(token);
+            await admin.StopAsync(token);
+
+            var site = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../examples/HypnoTech.Demo.Website"));
+            Directory.CreateDirectory(Path.Combine(root, "EmailTemplates"));
+            foreach (var template in Directory.GetFiles(Path.Combine(site, "EmailTemplates"), "*.hbs"))
+            {
+                File.Copy(template, Path.Combine(root, "EmailTemplates", Path.GetFileName(template)));
+            }
+            Directory.SetCurrentDirectory(root);
+            using var host = Website.Program.CreateHostBuilder(args)
+                .ConfigureWebHost(web => web.UseContentRoot(site).UseEnvironment(Environments.Development)
+                    .ConfigureServices(services => services.AddTransient<IStripeService>(provider =>
+                        new LocalStripe(provider.GetRequiredService<IOrderRepository>(),
+                            provider.GetRequiredService<IConfiguration>(), BaseUrl(api)))))
+                .Build();
+            await host.StartAsync(token);
+            using var scope = host.Services.CreateScope();
+            Assert.IsType<LocalStripe>(scope.ServiceProvider.GetRequiredService<IStripeService>());
+            var configs = scope.ServiceProvider.GetRequiredService<IConfigAdminRepository>();
+            var orders = scope.ServiceProvider.GetRequiredService<IOrderRepository>();
+            var codes = scope.ServiceProvider.GetRequiredService<IDownloadCodeRepository>();
+            var collection = new DownloadCodeCollection
+            {
+                Name = "Demo", RedemptionUrl = "https://example.test",
+                Codes = [new() { Code = "SYNTHETIC-1" }, new() { Code = "SYNTHETIC-2" }]
+            };
+            await codes.AddCodeCollectionAsync(collection, token);
+            await db.GetCollection<BsonDocument>("merches").UpdateOneAsync(
+                new BsonDocument("slug", "lantern-house-risograph"),
+                Builders<BsonDocument>.Update.Set("downloadCodeId", collection.Id), cancellationToken: token);
+            var config = await configs.GetConfigAsync(token);
+            config.Stripe = Settings();
+            await configs.SetConfigAsync(config, token);
+
+            using var client = new HttpClient { BaseAddress = new Uri(BaseUrl(host).Replace("127.0.0.1", "localhost")) };
+            using var checkout = await client.GetAsync("/Checkout", token);
+            var html = await checkout.Content.ReadAsStringAsync(token);
+            // Loopback test Kestrel uses HTTP, while the front end marks antiforgery cookies Secure.
+            client.DefaultRequestHeaders.Add("Cookie", checkout.Headers.GetValues("Set-Cookie")
+                .Single(cookie => cookie.Contains("Antiforgery")).Split(';')[0]);
+            Assert.Contains("Pay with Stripe", html);
+            Assert.DoesNotContain("Pay with PayPal", html);
+            Assert.DoesNotContain("sk_test_", html);
+            Assert.DoesNotContain(SigningSecret, html);
+            var page = new HtmlDocument();
+            page.LoadHtml(html);
+            var form = new Dictionary<string, string>
+            {
+                ["summary.countryCode"] = "GB", ["summary.specialDelivery"] = "true",
+                ["summary.items[0].merchId"] = "64b700000000000000000001",
+                ["summary.items[0].optionId"] = "64b710000000000000000002",
+                ["summary.items[1].merchId"] = "64b700000000000000000001",
+                ["summary.items[1].optionId"] = "64b710000000000000000002",
+                ["summary.total"] = "0.01", ["address.name"] = "Test Buyer",
+                ["address.address1"] = "1 Test Street", ["address.town"] = "Test Town",
+                ["address.region"] = "Testshire", ["address.countryCode"] = "GB", ["address.postalCode"] = "EX1 1EX"
+            };
+            Task<HttpResponseMessage> PayAsync() =>
+                client.PostAsync("/Checkout/PayWithStripe", new FormUrlEncodedContent(form), token);
+            Assert.Equal(HttpStatusCode.BadRequest, (await PayAsync()).StatusCode);
+            form["__RequestVerificationToken"] = page.DocumentNode
+                .SelectSingleNode("//input[@name='__RequestVerificationToken']").GetAttributeValue("value", "");
+            form["address.countryCode"] = "US";
+            Assert.Contains("INVALID", await (await PayAsync()).Content.ReadAsStringAsync(token));
+            form["summary.countryCode"] = "US";
+            Assert.Contains("INVALID", await (await PayAsync()).Content.ReadAsStringAsync(token));
+            form["address.countryCode"] = form["summary.countryCode"] = "GB";
+            form["summary.items[0].optionId"] = "missing";
+            Assert.Contains("INVALID", await (await PayAsync()).Content.ReadAsStringAsync(token));
+            form["summary.items[0].optionId"] = form["summary.items[1].optionId"];
+            config.Stripe.Currency = "JPY";
+            await configs.SetConfigAsync(config, token);
+            Assert.Contains("INVALID", await (await PayAsync()).Content.ReadAsStringAsync(token));
+            config.Stripe.Currency = "GBP";
+            config.Stripe.IsProduction = true;
+            config.Stripe.PublishableKey = "pk_live_synthetic";
+            config.Stripe.SecretKey = "sk_live_synthetic";
+            await configs.SetConfigAsync(config, token);
+            Assert.Contains("INVALID", await (await PayAsync()).Content.ReadAsStringAsync(token));
+            Assert.DoesNotContain("Pay with Stripe", await client.GetStringAsync("/Checkout", token));
+            Assert.Empty(requests);
+
+            config.Paypal = new PaypalConfig
+            {
+                ApiClientId = "example", ApiClientSecret = "test", PaymentCompleteUrl = "https://example.test/complete",
+                PaymentCancelledUrl = "https://example.test/cancel"
+            };
+            await configs.SetConfigAsync(config, token);
+            Assert.Contains("Pay with PayPal", await client.GetStringAsync("/Checkout", token));
+            config.Stripe = Settings();
+            await configs.SetConfigAsync(config, token);
+            var both = await client.GetStringAsync("/Checkout", token);
+            Assert.Contains("Pay with PayPal", both);
+            Assert.Contains("Pay with Stripe", both);
+            using var response = await PayAsync();
+            var body = await response.Content.ReadAsStringAsync(token);
+            Assert.Contains("cs_test_checkout_secret_example", body);
+            Assert.DoesNotContain("sk_test_local", body);
+            Assert.DoesNotContain("1 Test Street", body);
+            Assert.True(response.Headers.CacheControl?.NoStore);
+            var request = Assert.Single(requests);
+            Assert.Equal("Bearer sk_test_local", request.Auth);
+            Assert.False(string.IsNullOrWhiteSpace(request.Key));
+            Assert.Equal("embedded_page", request.Form["ui_mode"]);
+            Assert.Equal("payment", request.Form["mode"]);
+            Assert.EndsWith("/Checkout/StripeReturn?session_id={CHECKOUT_SESSION_ID}", request.Form["return_url"].ToString());
+            Assert.Equal("Test Buyer", request.Form["payment_intent_data[shipping][name]"]);
+            Assert.Equal("EX1 1EX", request.Form["payment_intent_data[shipping][address][postal_code]"]);
+            Assert.DoesNotContain(request.Form.Keys, key => key.StartsWith("shipping_address_collection"));
+            Assert.Equal("1400", request.Form["line_items[0][price_data][unit_amount]"]);
+            Assert.Equal("2", request.Form["line_items[0][quantity]"]);
+            Assert.Equal("850", request.Form["line_items[1][price_data][unit_amount]"]);
+            var created = await orders.GetOrderAsync(SessionId, token);
+            Assert.Equal("CREATED", created.Status);
+            Assert.Equal("United Kingdom", created.Address.Country);
+            Assert.Equal("1 Test Street", created.Address.Address1);
+            Assert.Equal(36.50m, created.Total);
+            Assert.Equal("Lantern House risograph (Indigo)", Assert.Single(created.Items).Item);
+            const string returnUrl = "/Checkout/StripeReturn?session_id=" + SessionId;
+            Assert.Contains("Waiting for payment", await client.GetStringAsync(returnUrl, token));
+
+            Assert.Equal(HttpStatusCode.BadRequest, await NotifyAsync(client, secret: "wrong"));
+            Assert.Equal(HttpStatusCode.BadRequest, await NotifyAsync(client, amount: 1));
+            Assert.Equal(HttpStatusCode.BadRequest, await NotifyAsync(client, currency: "eur"));
+            Assert.Equal(HttpStatusCode.BadRequest, await NotifyAsync(client, live: true));
+            Assert.Equal(HttpStatusCode.OK, await NotifyAsync(client, status: "unpaid"));
+            Assert.Equal("CREATED", (await orders.GetOrderAsync(SessionId, token)).Status);
+            Assert.False(Directory.Exists("TestEmails"));
+
+            Assert.Equal(HttpStatusCode.OK, await NotifyAsync(client, type: "checkout.session.async_payment_succeeded"));
+            Assert.Equal(HttpStatusCode.OK, await NotifyAsync(client));
+            Assert.Equal(HttpStatusCode.OK, await NotifyAsync(client, type: "checkout.session.expired"));
+            var paid = await orders.GetOrderAsync(SessionId, token);
+            Assert.Equal("COMPLETE", paid.Status);
+            Assert.Equal("pi_example", paid.SaleId);
+            Assert.Equal("buyer@example.test", paid.EmailAddress);
+            Assert.Equal(1, (await codes.GetDownloadCodeCollectionAsync(collection.Id, token)).AssignedCodes);
+            Assert.Equal(2, Directory.GetFiles("TestEmails").Length);
+            var email = Assert.Single(Directory.GetFiles("TestEmails", "*confirmation.html"));
+            Assert.Contains("SYNTHETIC-1", await File.ReadAllTextAsync(email, token));
+            Assert.Contains("Payment confirmed", await client.GetStringAsync(returnUrl, token));
+
+            created.PaymentId = "cs_test_expired";
+            await orders.SaveOrderAsync(created, token);
+            Assert.Equal(HttpStatusCode.OK, await NotifyAsync(client, type: "checkout.session.expired",
+                id: created.PaymentId, status: "unpaid"));
+            Assert.Equal("CANCELLED", (await orders.GetOrderAsync(created.PaymentId, token)).Status);
+            await host.StopAsync(token);
+        }
+        finally
+        {
+            HypnoTech.Cms.FormClassMapping.Maps.Clear();
+            Directory.SetCurrentDirectory(previousDirectory);
+            await db.Client.DropDatabaseAsync(dbName, token);
+            Directory.Delete(root, true);
+        }
+    }
+
+    private static async Task<HttpStatusCode> NotifyAsync(HttpClient client, string type = "checkout.session.completed",
+        string status = "paid", int amount = 3650, string currency = "gbp", string secret = SigningSecret,
+        bool live = false, string id = SessionId)
+    {
+        var body = JsonSerializer.Serialize(new
+        {
+            id = "evt_example", type, @object = "event", livemode = live, api_version = StripeConfiguration.ApiVersion,
+            data = new { @object = new
+            {
+                id, @object = "checkout.session", mode = "payment", livemode = live,
+                payment_status = status, amount_total = amount, currency, payment_intent = "pi_example",
+                customer_details = new { email = "buyer@example.test" }
+            } }
+        });
+        var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var signature = HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes($"{timestamp}.{body}"));
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/Checkout/StripeWebhook");
+        request.Headers.Add("Stripe-Signature", $"t={timestamp},v1={Convert.ToHexStringLower(signature)}");
+        request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        return response.StatusCode;
+    }
+
+    [Theory]
+    [InlineData(400)]
+    [InlineData(401)]
+    [InlineData(429)]
+    [InlineData(500)]
+    [InlineData(200)]
+    public async Task CreatePaymentAsync_does_not_expose_provider_errors_or_save_invalid_sessions(int status)
+    {
+        var calls = 0;
+        await using var api = await StartApiAsync(context =>
+        {
+            System.Threading.Interlocked.Increment(ref calls);
+            context.Response.StatusCode = status;
+            return context.Response.WriteAsync(status == 200 ? "malformed" : """{"error":{"message":"private"}}""",
+                context.RequestAborted);
+        });
+        var service = new LocalStripe(null, new ConfigurationBuilder().Build(), BaseUrl(api));
+        var response = await service.CreatePaymentAsync(new CheckoutDetails(false), new PostageAddress(),
+            Settings(), TestContext.Current.CancellationToken);
+        Assert.Equal(1, calls);
+        Assert.Equal("INVALID", response.Status);
+        Assert.DoesNotContain("private", response.ValidationMessage);
+        Assert.Null(response.Order);
+        Assert.Null(response.ClientSecret);
+    }
+
+    [Fact]
+    public async Task Cancelled_request_does_not_call_the_payment_provider()
+    {
+        var calls = 0;
+        await using var api = await StartApiAsync(context =>
+        {
+            System.Threading.Interlocked.Increment(ref calls);
+            return Task.CompletedTask;
+        });
+        var service = new LocalStripe(null, new ConfigurationBuilder().Build(), BaseUrl(api));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.CreatePaymentAsync(
+            new CheckoutDetails(false), new PostageAddress(), Settings(), new System.Threading.CancellationToken(true)));
+        Assert.Equal(0, calls);
+    }
+
+    private static async Task<WebApplication> StartApiAsync(RequestDelegate handler)
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Logging.ClearProviders();
+        builder.Configuration["AllowedHosts"] = "127.0.0.1";
+        builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
+        var app = builder.Build();
+        app.MapPost("/v1/checkout/sessions", handler);
+        await app.StartAsync(TestContext.Current.CancellationToken);
+        return app;
+    }
+
+    private static string BaseUrl(IHost host) => host.Services.GetRequiredService<IServer>()
+        .Features.Get<IServerAddressesFeature>().Addresses.Single();
+
+    private sealed class LocalStripe(IOrderRepository orders, IConfiguration configuration, string url)
+        : StripeService(orders, configuration)
+    {
+        protected override StripeClient BuildClient(StripeConfig config) =>
+            new StripeClient(config.SecretKey, apiBase: url,
+                httpClient: new SystemNetHttpClient(maxNetworkRetries: 0, enableTelemetry: false));
+    }
+}

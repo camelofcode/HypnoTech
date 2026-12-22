@@ -36,34 +36,28 @@ namespace HypnoTech.Ecommerce.Dal.MongoDb.Repositories
 
         public async Task<Order> CompleteOrderAsync(PaymentCompletion completion, CancellationToken cancellationToken = default)
         {
-            var order = await GetOneAsync<Order>(
-                new BsonDocument("paymentId", completion.PaymentId),
+            var update = Builders<BsonDocument>.Update
+                .Set("status", "COMPLETE")
+                .Set("payerId", completion.PayerId)
+                .Set("saleId", completion.SaleId)
+                .Set("saleUrl", completion.SaleUrl)
+                .Set("emailAddress", completion.EmailAddress);
+            var document = await Collection.FindOneAndUpdateAsync(
+                CreatedOrder(completion.PaymentId), update,
+                new FindOneAndUpdateOptions<BsonDocument> { ReturnDocument = ReturnDocument.After },
                 cancellationToken);
-
-            order.PayerId = completion.PayerId;
-            order.SaleId = completion.SaleId;
-            order.SaleUrl = completion.SaleUrl;
-            order.EmailAddress = completion.EmailAddress;
-            order.Status = "COMPLETE";
-
-            await Collection.ReplaceOneAsync(
-                new BsonDocument("paymentId", completion.PaymentId),
-                order.ToBsonDocument(),
-                cancellationToken: cancellationToken);
-            return order;
+            return document == null ? null : BsonSerializer.Deserialize<Order>(document);
         }
 
         public async Task CancelOrderAsync(string paymentId, CancellationToken cancellationToken = default)
         {
-            var order = await GetOneAsync<Order>(
-                new BsonDocument("paymentId", paymentId),
-                cancellationToken);
-            order.Status = "CANCELLED";
-            await Collection.ReplaceOneAsync(
-                new BsonDocument("paymentId", paymentId),
-                order.ToBsonDocument(),
+            await Collection.UpdateOneAsync(
+                CreatedOrder(paymentId), Builders<BsonDocument>.Update.Set("status", "CANCELLED"),
                 cancellationToken: cancellationToken);
         }
+
+        private static BsonDocument CreatedOrder(string paymentId) =>
+            new BsonDocument { { "paymentId", paymentId }, { "status", "CREATED" } };
 
         public async Task<PagedListResponse<Order>> GetOrdersAsync(
             PagedRequest request,

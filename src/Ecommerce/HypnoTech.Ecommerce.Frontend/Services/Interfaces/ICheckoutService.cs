@@ -11,6 +11,13 @@ namespace HypnoTech.Ecommerce.Frontend.Services.Interfaces
         Task<CheckoutViewModel> GetCheckoutAsync(CancellationToken cancellationToken = default);
         Task<CheckoutDetails> GetCheckoutDetailsAsync(CheckoutSummary summary, CancellationToken cancellationToken = default);
         Task<PaypalCreateResponse> PayAsync(CheckoutSummary summary, PostageAddress address, CancellationToken cancellationToken = default);
+        Task<StripeCreateResponse> PayWithStripeAsync(CheckoutSummary summary, PostageAddress address,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(StripeCreateResponse.Invalid("Stripe checkout is unavailable."));
+        Task<bool> StripeWebhookAsync(string body, string signature,
+            CancellationToken cancellationToken = default) => Task.FromResult(false);
+        Task<string> GetStripeOrderStatusAsync(string sessionId,
+            CancellationToken cancellationToken = default) => Task.FromResult<string>(null);
         Task<PaypalExecuteResponse> CompleteAsync(string paymentId, string payerId, CancellationToken cancellationToken = default);
         Task CancelAsync(string paymentId, CancellationToken cancellationToken = default);
     }

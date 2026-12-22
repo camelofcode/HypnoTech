@@ -9,6 +9,8 @@ namespace HypnoTech.Ecommerce.Dal.Repositories
     public interface IOrderRepository
     {
         Task SaveOrderAsync(Order order, CancellationToken cancellationToken = default);
+        // Only the caller that transitions CREATED to COMPLETE receives the order to fulfil.
+        // Duplicate callbacks and terminal orders return null.
         Task<Order> CompleteOrderAsync(PaymentCompletion completion, CancellationToken cancellationToken = default);
         Task CancelOrderAsync(string paymentId, CancellationToken cancellationToken = default);
         Task<PagedListResponse<Order>> GetOrdersAsync(PagedRequest request, CancellationToken cancellationToken = default);

@@ -86,6 +86,7 @@ public sealed class AdminAuthenticationTests : DemoPageTest
                 await page.RunAndWaitForResponseAsync(
                     () => rows.Filter(new() { HasText = "Enable Stripe" }).Locator(".slider").ClickAsync(),
                     IsConfigSave);
+                await CheckStripeCheckoutAsync(page);
                 await page.RunAndWaitForResponseAsync(() => modeSwitch.ClickAsync(), IsConfigSave);
 
                 await page.ReloadAsync();
@@ -141,6 +142,84 @@ public sealed class AdminAuthenticationTests : DemoPageTest
                 Assert.DoesNotContain("synthetic-paypal-secret", await page.ContentAsync());
                 await CheckRevealAsync(page, secret, "synthetic-paypal-secret");
             });
+
+    private async Task CheckStripeCheckoutAsync(IPage admin)
+    {
+        var page = await admin.Context.NewPageAsync();
+        try
+        {
+            // Both the Checkout Session response and Stripe.js stay inside the test browser.
+            string request = null;
+            await page.RouteAsync("**/Checkout/PayWithStripe*", async route =>
+            {
+                request = route.Request.PostData;
+                await route.FulfillAsync(new()
+                {
+                    ContentType = "application/json",
+                    Body = """{"status":"SUCCESS","clientSecret":"local_session","publishableKey":"pk_test_example"}"""
+                });
+            });
+            await page.RouteAsync("https://js.stripe.com/**", route => route.FulfillAsync(new()
+            {
+                ContentType = "application/javascript",
+                Body = """
+                    window.Stripe = key => ({
+                        async createEmbeddedCheckoutPage(options) {
+                            if (key !== "pk_test_example" || await options.fetchClientSecret() !== "local_session") {
+                                throw new Error("Incorrect checkout parameters");
+                            }
+                            let target;
+                            return {
+                                mount(selector) {
+                                    target = document.querySelector(selector);
+                                    target.textContent = "Local payment form";
+                                },
+                                destroy() { target.replaceChildren(); }
+                            };
+                        }
+                    });
+                    """
+            }));
+            await page.GotoAsync($"{Fixture.WebsiteUrl}/Shop");
+            await page.GetByRole(AriaRole.Link, new() { Name = "Lantern House risograph", Exact = true }).ClickAsync();
+            await page.GetByLabel("Choose an option").SelectOptionAsync(new SelectOptionValue { Label = "Indigo" });
+            await page.GetByRole(AriaRole.Button, new() { Name = "Add to basket", Exact = true }).ClickAsync();
+            await page.GetByTestId("persistent-basket").GetByText("Review demo checkout").ClickAsync();
+            var pay = page.GetByRole(AriaRole.Button, new() { Name = "Pay with Stripe" });
+            await pay.ClickAsync();
+            Assert.Null(request);
+            await Assertions.Expect(page.Locator(".validationMessage").First).ToBeVisibleAsync();
+            await page.GetByLabel("Full name").FillAsync("Synthetic Buyer");
+            await page.GetByLabel("Address line 1").FillAsync("1 Example Street");
+            await page.GetByLabel("Town or city").FillAsync("Exampleton");
+            await page.GetByLabel("County or region").FillAsync("Example Region");
+            await page.GetByLabel("Postcode or ZIP").FillAsync("EX1 1EX");
+            await page.GetByLabel("Delivery country").SelectOptionAsync("GB");
+            await page.GetByLabel("Delivery method").SelectOptionAsync(new SelectOptionValue { Index = 1 });
+            await Assertions.Expect(page.Locator(".order-summary")).ToContainTextAsync("£21.50");
+            await pay.ClickAsync();
+            var embedded = page.Locator("#stripe-checkout");
+            await Assertions.Expect(embedded).ToHaveTextAsync("Local payment form");
+            var fields = System.Net.WebUtility.UrlDecode(request);
+            Assert.Contains("address[name]=Synthetic Buyer", fields);
+            Assert.Contains("address[countryCode]=GB", fields);
+            Assert.Contains("summary[specialDelivery]=true", fields);
+            Assert.Contains("__RequestVerificationToken=", fields);
+            await Assertions.Expect(page.GetByLabel("Full name")).ToBeDisabledAsync();
+            await page.GetByText("Back to delivery", new() { Exact = true }).ClickAsync();
+            await Assertions.Expect(embedded).ToBeEmptyAsync();
+            await Assertions.Expect(page.GetByLabel("Full name")).ToHaveValueAsync("Synthetic Buyer");
+            await Assertions.Expect(pay).ToBeEnabledAsync();
+            await page.GetByLabel("Full name").FillAsync("Second Buyer");
+            await pay.ClickAsync();
+            await Assertions.Expect(embedded).ToHaveTextAsync("Local payment form");
+            Assert.Contains("address[name]=Second Buyer", System.Net.WebUtility.UrlDecode(request));
+        }
+        finally
+        {
+            await page.CloseAsync();
+        }
+    }
 
     private static async Task CheckRevealAsync(IPage page, ILocator row, string expected)
     {

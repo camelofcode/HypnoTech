@@ -6,6 +6,7 @@ using HypnoTech.Cms.Contracts.Interfaces;
 using HypnoTech.Common;
 using HypnoTech.Common.Dal.Repositories;
 using HypnoTech.Common.Extensions;
+using HypnoTech.Common.Models;
 using HypnoTech.Common.Models.Settings;
 using HypnoTech.Demo.Models;
 using HypnoTech.Ecommerce.Models;
@@ -50,6 +51,7 @@ public static class DemoSeeder
         await seed.SeedAsync<MerchItem>("merches", "merch", cancellationToken);
         await seed.SeedAsync<PostageProfile>("postageprofiles", "postageprofiles", cancellationToken);
         await seed.SeedAsync<Country>("countries", "countries", cancellationToken);
+        await seed.SeedAsync<EmailTemplate>("emailtemplates", "emailtemplates", cancellationToken);
         await seed.SeedAsync<Config>("config", "config", cancellationToken);
         await seed.SeedAsync<NavBarLink>("navbar", "navbar", cancellationToken);
 

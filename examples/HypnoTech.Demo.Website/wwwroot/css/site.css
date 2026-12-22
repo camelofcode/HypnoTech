@@ -909,6 +909,59 @@ h3 {
   pointer-events: none;
 }
 
+.checkout-details, .checkout-details fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.checkout-details h2, #checkout .order-summary h2 {
+  font-size: clamp(2rem, 3.4vw, 3rem);
+}
+
+.address-fields {
+  display: grid;
+  gap: 1rem;
+  margin-top: 2.5rem;
+}
+
+.address-fields h2 {
+  margin: 0 0 0.5rem;
+}
+
+.address-fields input {
+  display: block;
+  width: 100%;
+  margin-top: 0.35rem;
+  padding: 0.8rem;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  font: inherit;
+}
+
+.stripe-panel {
+  grid-column: 1/-1;
+  background: white;
+  padding: 1.2rem;
+  border-radius: var(--radius);
+}
+
+#checkout .order-summary {
+  position: static;
+}
+
+#checkout button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.validationMessage, #payment-error {
+  color: #973621;
+  font-weight: 650;
+}
+
 .checkout-safety {
   display: none;
 }

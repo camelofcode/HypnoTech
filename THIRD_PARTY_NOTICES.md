@@ -141,6 +141,7 @@ the solution, not only explicit `PackageReference` entries.
 | SkiaSharp.NativeAssets.macOS | 4.152.1 | MIT |
 | SkiaSharp.NativeAssets.Win32 | 4.152.1 | MIT |
 | Snappier | 1.3.1 | BSD-3-Clause |
+| Stripe.net | 53.3.0 | Apache-2.0 |
 | System.Security.AccessControl | 6.0.1 | MIT |
 | System.Security.Cryptography.Pkcs | 9.0.22 | MIT |
 | Testcontainers / Testcontainers.MongoDb / Testcontainers.PostgreSql / Testcontainers.MsSql | 4.16.0 | MIT |

@@ -36,6 +36,11 @@ public sealed class PayPalServiceTests
 
         Assert.Equal("SUCCESS", response.Status);
         Assert.Equal("PAY-SYNTHETIC", response.Order.PaymentId);
+        Assert.Equal("CREATED", response.Order.Status);
+        Assert.Equal("GB", response.Order.Address.CountryCode);
+        Assert.Equal("1 Example Street", response.Order.Address.Address1);
+        Assert.Equal(14m, response.Order.SubTotal);
+        Assert.Equal(3.50m, response.Order.Postage);
         Assert.Equal(17.50m, response.Order.Total);
         Assert.Equal("https://example.test/approve/PAY-SYNTHETIC", response.RedirectUrl);
         Assert.Contains("/v1/oauth2/token", api.RequestPaths);

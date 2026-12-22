@@ -39,20 +39,27 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
             PaymentCompletion completion,
             CancellationToken cancellationToken = default)
         {
-            return await UpdateStatusAsync(completion.PaymentId, "COMPLETE", order =>
-            {
-                order.PayerId = completion.PayerId;
-                order.SaleId = completion.SaleId;
-                order.SaleUrl = completion.SaleUrl;
-                order.EmailAddress = completion.EmailAddress;
-            }, cancellationToken);
+            await using var context = await _factory.CreateDbContextAsync(cancellationToken);
+            var updated = await context.Set<Order>()
+                .Where(order => order.PaymentId == completion.PaymentId && order.Status == "CREATED")
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(order => order.Status, "COMPLETE")
+                    .SetProperty(order => order.PayerId, completion.PayerId)
+                    .SetProperty(order => order.SaleId, completion.SaleId)
+                    .SetProperty(order => order.SaleUrl, completion.SaleUrl)
+                    .SetProperty(order => order.EmailAddress, completion.EmailAddress), cancellationToken);
+            return updated == 0 ? null : await GetOrderAsync(completion.PaymentId, cancellationToken);
         }
 
         public async Task CancelOrderAsync(
             string paymentId,
             CancellationToken cancellationToken = default)
         {
-            await UpdateStatusAsync(paymentId, "CANCELLED", null, cancellationToken);
+            await using var context = await _factory.CreateDbContextAsync(cancellationToken);
+            await context.Set<Order>()
+                .Where(order => order.PaymentId == paymentId && order.Status == "CREATED")
+                .ExecuteUpdateAsync(setters => setters.SetProperty(order => order.Status, "CANCELLED"),
+                    cancellationToken);
         }
 
         public async Task<PagedListResponse<Order>> GetOrdersAsync(
@@ -82,25 +89,15 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
                 .SingleOrDefaultAsync(order => order.PaymentId == paymentId, cancellationToken);
         }
 
-        public Task<Order> MarkAsShippedAsync(
+        public async Task<Order> MarkAsShippedAsync(
             string paymentId,
             CancellationToken cancellationToken = default)
         {
-            return UpdateStatusAsync(paymentId, "SHIPPED", null, cancellationToken);
-        }
-
-        private async Task<Order> UpdateStatusAsync(
-            string paymentId,
-            string status,
-            Action<Order> update,
-            CancellationToken cancellationToken)
-        {
             await using var context = await _factory.CreateDbContextAsync(cancellationToken);
-            var order = await context.Set<Order>().SingleAsync(
+            var order = await context.Set<Order>().Include(item => item.Items).SingleAsync(
                 item => item.PaymentId == paymentId,
                 cancellationToken);
-            update?.Invoke(order);
-            order.Status = status;
+            order.Status = "SHIPPED";
             await context.SaveChangesAsync(cancellationToken);
             return order;
         }

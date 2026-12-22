@@ -1,45 +1,90 @@
 @model HypnoTech.Ecommerce.Frontend.Models.CheckoutViewModel
 @{
     ViewData["Title"] = "Demo checkout";
+    var paymentsEnabled = Model.PaypalEnabled || Model.StripeEnabled;
 }
 <header class="page-header">
-    <span class="eyebrow">Calculation-only checkout</span>
+    <span class="eyebrow">@(paymentsEnabled ? "Sandbox checkout" : "Calculation-only checkout")</span>
     <h1>Review delivery</h1>
-    <p>This page exercises the platform checkout model. It cannot submit an order or contact a payment provider.</p>
+    @if (paymentsEnabled)
+    {
+        <p>Use test payment details and a fictional address. No money will be taken and nothing will be shipped.</p>
+    }
 </header>
 <section id="checkout" class="section cart-layout" data-testid="checkout-page">
-    <div>
-        <h2>Items</h2>
-        <p data-bind="visible: items().length === 0">Your basket is empty.</p>
-        <div data-bind="foreach: items">
-            <div class="cart-row checkout-row">
-                <div><strong data-bind="text: displayName"></strong><span data-bind="text: formattedRowPrice"></span></div>
-                <div class="quantity-controls">
-                    <button type="button" data-bind="click: $parent.decreaseQuantity" aria-label="Reduce quantity">−</button>
-                    <span data-bind="text: quantity"></span>
-                    <button type="button" data-bind="click: $parent.increaseQuantity" aria-label="Increase quantity">+</button>
-                    <button class="text-button" type="button" data-bind="click: $parent.removeAll">Remove</button>
+    <div class="checkout-details">
+        <fieldset data-bind="disable: processing">
+            <h2>Items</h2>
+            <p data-bind="visible: items().length === 0">Your basket is empty.</p>
+            <div data-bind="foreach: items">
+                <div class="cart-row checkout-row">
+                    <div><strong data-bind="text: displayName"></strong><span data-bind="text: formattedRowPrice"></span></div>
+                    <div class="quantity-controls">
+                        <button type="button" data-bind="click: $parent.decreaseQuantity" aria-label="Reduce quantity">−</button>
+                        <span data-bind="text: quantity"></span>
+                        <button type="button" data-bind="click: $parent.increaseQuantity" aria-label="Increase quantity">+</button>
+                        <button class="text-button" type="button" data-bind="click: $parent.removeAll">Remove</button>
+                    </div>
                 </div>
             </div>
-        </div>
-        <button class="text-button" type="button" data-bind="click: clearCart, visible: items().length > 0">Clear basket</button>
+            <button class="text-button" type="button" data-bind="click: clearCart, visible: items().length > 0">Clear basket</button>
+            @if (paymentsEnabled)
+            {
+                <div class="address-fields" data-bind="visible: items().length">
+                    <h2>Delivery address</h2>
+                    <label>Full name<input autocomplete="shipping name" data-bind="value: name" required /></label>
+                    <label>Address line 1<input autocomplete="shipping address-line1" data-bind="value: address1" required /></label>
+                    <label>Address line 2 (optional)<input autocomplete="shipping address-line2" data-bind="value: address2" /></label>
+                    <label>Town or city<input autocomplete="shipping address-level2" data-bind="value: town" required /></label>
+                    <label>County or region<input autocomplete="shipping address-level1" data-bind="value: region" required /></label>
+                    <label>Postcode or ZIP<input id="zip" autocomplete="shipping postal-code" data-bind="value: postalCode" /></label>
+                </div>
+            }
+        </fieldset>
     </div>
     <aside class="order-summary">
         <h2>Delivery calculation</h2>
         <label for="checkout-country">Delivery country</label>
-        <select id="checkout-country" data-bind="options: countries, optionsText: 'name', optionsValue: 'code', value: countryCode"></select>
+        <select id="checkout-country" data-bind="disable: processing, options: countries, optionsText: 'name', optionsValue: 'code', value: countryCode"></select>
         <label for="checkout-delivery">Delivery method</label>
-        <select id="checkout-delivery" data-bind="options: deliveryOptions, optionsText: 'text', optionsValue: 'value', value: specialDelivery"></select>
+        <select id="checkout-delivery" data-bind="disable: processing, options: deliveryOptions, optionsText: 'text', optionsValue: 'value', value: specialDelivery"></select>
         <dl>
             <div><dt>Items</dt><dd data-bind="text: formattedSubtotal">£0.00</dd></div>
             <div data-bind="visible: showPostage"><dt>Postage</dt><dd data-bind="text: formattedPostage">£0.00</dd></div>
+            <div data-bind="visible: showPostage() && specialDelivery()"><dt>Tracked upgrade</dt><dd>£4.00</dd></div>
             <div class="total" data-bind="visible: showPostage"><dt>Demo total</dt><dd data-bind="text: formattedTotal">£0.00</dd></div>
         </dl>
-        <div class="checkout-safety is-visible" data-testid="demo-checkout-safety">
-            <strong>This is where the public demo stops.</strong>
-            <p>No payment button is rendered. No order, email, download code or fulfilment request can be created.</p>
-        </div>
+        @if (paymentsEnabled)
+        {
+            <div data-bind="visible: items().length && !stripeActive()">
+                @if (Model.PaypalEnabled)
+                {
+                    <button type="button" class="button button-primary" data-bind="click: payWithPaypal, disable: processing() || calculating()">Pay with PayPal</button>
+                }
+                @if (Model.StripeEnabled)
+                {
+                    <button type="button" class="button button-primary" data-bind="click: payWithStripe, disable: processing() || calculating()">Pay with Stripe</button>
+                }
+                <p id="payment-error" role="alert" data-bind="text: paymentError, visible: paymentError"></p>
+                <p role="status" data-bind="visible: processing" style="display:none">Preparing payment…</p>
+            </div>
+            <button type="button" class="text-button" data-bind="visible: stripeActive, click: editDelivery" style="display:none">Edit delivery or payment</button>
+        }
+        else
+        {
+            <div class="checkout-safety is-visible" data-testid="demo-checkout-safety">
+                <strong>This is where the public demo stops.</strong>
+                <p>No payment button is rendered. No order, email, download code or fulfilment request can be created.</p>
+            </div>
+        }
     </aside>
+    @if (Model.StripeEnabled)
+    {
+        <div class="stripe-panel" data-bind="visible: stripeActive" style="display:none">
+            <div id="stripe-checkout"></div>
+            <button class="text-button" type="button" data-bind="click: editDelivery">Back to delivery</button>
+        </div>
+    }
 </section>
 
 @section Scripts {
