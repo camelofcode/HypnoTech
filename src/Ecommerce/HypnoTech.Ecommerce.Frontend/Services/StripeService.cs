@@ -91,26 +91,64 @@ namespace HypnoTech.Ecommerce.Frontend.Services
                 return StripeCreateResponse.Invalid(unavailable);
             }
 
-            return new StripeCreateResponse
+            return Success(session, config, new Order
             {
-                Status = "SUCCESS",
-                PublishableKey = config.PublishableKey,
-                ClientSecret = session.ClientSecret,
-                Order = new Order
+                PaymentId = session.Id,
+                Status = "CREATED",
+                DateTime = session.Created,
+                Address = address,
+                Tracked = details.Tracked,
+                TrackingSurcharge = details.Tracked ? details.TrackingSurcharge : null,
+                Postage = postage,
+                SubTotal = details.SubTotal,
+                Total = details.Total,
+                DownloadCodeIds = details.DownloadCodeIds,
+                Items = details.ToOrderItems()
+            });
+        }
+
+        public async Task<StripeCreateResponse> ResumePaymentAsync(Order order, bool unchanged,
+            StripeConfig config, CancellationToken cancellationToken = default)
+        {
+            const string unavailable = "Unable to check the previous Stripe payment. Please try again later.";
+            var sessions = BuildClient(config).V1.Checkout.Sessions;
+            try
+            {
+                var session = await sessions.GetAsync(order.PaymentId, cancellationToken: cancellationToken);
+                if (session?.Id != order.PaymentId || session.Mode != "payment" ||
+                    session.Livemode != config.IsProduction || session.Currency != Currency(config) ||
+                    session.AmountTotal != MinorUnits(order.Total))
                 {
-                    PaymentId = session.Id,
-                    Status = "CREATED",
-                    DateTime = session.Created,
-                    Address = address,
-                    Tracked = details.Tracked,
-                    TrackingSurcharge = details.Tracked ? details.TrackingSurcharge : null,
-                    Postage = postage,
-                    SubTotal = details.SubTotal,
-                    Total = details.Total,
-                    DownloadCodeIds = details.DownloadCodeIds,
-                    Items = details.ToOrderItems()
+                    return StripeCreateResponse.Invalid(unavailable);
                 }
-            };
+                if (session.Status == "complete" || session.PaymentStatus != "unpaid")
+                {
+                    return StripeCreateResponse.Invalid("Your previous Stripe payment may already be processing.");
+                }
+                if (session.Status == "open")
+                {
+                    if (unchanged)
+                    {
+                        return string.IsNullOrEmpty(session.ClientSecret)
+                            ? StripeCreateResponse.Invalid(unavailable) : Success(session, config, order);
+                    }
+
+                    session = await sessions.ExpireAsync(order.PaymentId, cancellationToken: cancellationToken);
+                }
+                if (session?.Id != order.PaymentId || session.Status != "expired")
+                {
+                    return StripeCreateResponse.Invalid(unavailable);
+                }
+            }
+            catch (Exception ex) when (ex is StripeException or HttpRequestException or Newtonsoft.Json.JsonException ||
+                ex is OperationCanceledException && !cancellationToken.IsCancellationRequested)
+            {
+                return StripeCreateResponse.Invalid(unavailable);
+            }
+
+            // Use the same idempotent release as the signed expiry webhook, which can arrive first.
+            await orders.CancelOrderAsync(order.PaymentId, cancellationToken);
+            return new StripeCreateResponse { Status = "EXPIRED" };
         }
 
         public async Task<StripeWebhookResponse> ProcessWebhookAsync(string body, string signature,
@@ -176,6 +214,15 @@ namespace HypnoTech.Ecommerce.Frontend.Services
                 EmailAddress = session.CustomerDetails?.Email ?? session.CustomerEmail
             });
         }
+
+        private static StripeCreateResponse Success(Session session, StripeConfig config, Order order) =>
+            new StripeCreateResponse
+            {
+                Status = "SUCCESS",
+                PublishableKey = config.PublishableKey,
+                ClientSecret = session.ClientSecret,
+                Order = order
+            };
 
         private static string Currency(StripeConfig config) =>
             string.IsNullOrWhiteSpace(config.Currency) ? "gbp" : config.Currency.ToLowerInvariant();

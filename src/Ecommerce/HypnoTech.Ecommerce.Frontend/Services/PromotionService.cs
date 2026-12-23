@@ -15,6 +15,13 @@ namespace HypnoTech.Ecommerce.Frontend.Services
         : IPromotionService
     {
         private Promotion[] _catalogueSales;
+        private readonly PendingStripeCheckout _pending;
+
+        public PromotionService(IOptions<ECommerceOptions> options, IPromotionRepository repository,
+            PendingStripeCheckout pending) : this(options, repository)
+        {
+            _pending = pending;
+        }
 
         public async Task<BasketDetails> CalculateAsync(BasketPricing pricing, CancellationToken cancellationToken = default)
         {
@@ -54,7 +61,21 @@ namespace HypnoTech.Ecommerce.Frontend.Services
                 throw new InvalidOperationException("Promotions require an IPromotionRepository.");
             }
 
-            return (await repository.GetPromotionsAsync(cancellationToken)).ToArray();
+            var promotions = (await repository.GetPromotionsAsync(cancellationToken)).ToArray();
+            if (_pending != null)
+            {
+                // The current checkout already holds one use. Only adjust its copy for pricing.
+                var reserved = await _pending.GetReservedPromotionsAsync(cancellationToken);
+                for (var i = 0; i < promotions.Length; i++)
+                {
+                    if (promotions[i].ReservedUses > 0 && reserved.Contains(promotions[i].Id))
+                    {
+                        promotions[i] = promotions[i].CopyForPreview();
+                        promotions[i].ReservedUses--;
+                    }
+                }
+            }
+            return promotions;
         }
     }
 }

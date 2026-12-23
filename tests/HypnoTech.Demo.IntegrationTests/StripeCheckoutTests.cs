@@ -64,6 +64,10 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
         var db = new MongoClient($"mongodb://{mongo.Host}:{mongo.Port}").GetDatabase(dbName);
         var requests = new ConcurrentQueue<(string Auth, string Key, IFormCollection Form)>();
         var rejectSession = false;
+        var firstSession = false;
+        var rejectExpiry = false;
+        var sessionStatus = "open";
+        var sessionCalls = new ConcurrentQueue<string>();
         await using var paypal = await PayPalServiceTests.PayPalApiStub.StartAsync();
         await using var api = await StartApiAsync(async context =>
         {
@@ -77,12 +81,33 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
                 await context.Request.ReadFormAsync(context.RequestAborted)));
             await context.Response.WriteAsJsonAsync(new
             {
-                id = SessionId,
+                id = firstSession ? "cs_test_previous" : SessionId,
                 @object = "checkout.session",
                 amount_total = totalPence,
                 currency = "gbp",
                 created = 1780000000,
-                client_secret = "cs_test_checkout_secret_example"
+                client_secret = firstSession ? "cs_test_previous_secret" : "cs_test_checkout_secret_example"
+            }, context.RequestAborted);
+        }, async context =>
+        {
+            sessionCalls.Enqueue(context.Request.Method);
+            var expire = HttpMethods.IsPost(context.Request.Method);
+            if (expire && rejectExpiry)
+            {
+                context.Response.StatusCode = 400;
+                await context.Response.WriteAsJsonAsync(new { error = new { message = "Cannot expire" } }, context.RequestAborted);
+                return;
+            }
+            await context.Response.WriteAsJsonAsync(new
+            {
+                id = "cs_test_previous",
+                @object = "checkout.session",
+                mode = "payment",
+                status = expire ? "expired" : sessionStatus,
+                payment_status = "unpaid",
+                amount_total = totalPence,
+                currency = "gbp",
+                client_secret = "cs_test_previous_secret"
             }, context.RequestAborted);
         });
 
@@ -136,12 +161,23 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             config.Stripe = Settings();
             await configs.SetConfigAsync(config, token);
 
-            using var client = new HttpClient { BaseAddress = new Uri(BaseUrl(host).Replace("127.0.0.1", "localhost")) };
+            using var client = new HttpClient(new HttpClientHandler { UseCookies = false }) { BaseAddress = new Uri(BaseUrl(host).Replace("127.0.0.1", "localhost")) };
             using var checkout = await client.GetAsync("/Checkout", token);
             var html = await checkout.Content.ReadAsStringAsync(token);
             // Loopback test Kestrel uses HTTP, while the front end marks antiforgery cookies Secure.
-            client.DefaultRequestHeaders.Add("Cookie", checkout.Headers.GetValues("Set-Cookie")
-                .Single(cookie => cookie.Contains("Antiforgery")).Split(';')[0]);
+            var antiforgery = checkout.Headers.GetValues("Set-Cookie")
+                .Single(cookie => cookie.Contains("Antiforgery")).Split(';')[0];
+            client.DefaultRequestHeaders.Add("Cookie", antiforgery);
+            void UsePendingSession(HttpResponseMessage result)
+            {
+                var cookie = result.Headers.GetValues("Set-Cookie")
+                    .Single(value => value.StartsWith("stripe_checkout="));
+                Assert.Contains("httponly", cookie.ToLowerInvariant());
+                Assert.DoesNotContain("cs_test_", cookie);
+                client.DefaultRequestHeaders.Remove("Cookie");
+                client.DefaultRequestHeaders.Add("Cookie", $"{antiforgery}; {cookie.Split(';')[0]}");
+            }
+
             Assert.Contains("Pay with Stripe", html);
             Assert.DoesNotContain("Pay with PayPal", html);
             Assert.DoesNotContain("sk_test_", html);
@@ -294,11 +330,52 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
                     Assert.Contains("INVALID", await (await PayAsync()).Content.ReadAsStringAsync(token));
                     rejectSession = false;
                     await CheckUsesAsync(0, 0);
+
+                    // Only this browser can resume the last use of PAIR, even after reloading checkout.
+                    firstSession = true;
+                    form["address.address1"] = "2 Test Street";
+                    using var first = await PayAsync();
+                    Assert.Contains("cs_test_previous_secret", await first.Content.ReadAsStringAsync(token));
+                    firstSession = false;
+                    await CheckUsesAsync(1, 0);
+                    Assert.Contains("total has changed", await (await PayAsync()).Content.ReadAsStringAsync(token));
+                    Assert.Empty(sessionCalls);
+                    UsePendingSession(first);
+                    using var quote = await client.PostAsync("/Checkout/GetDetails", new FormUrlEncodedContent(form), token);
+                    using var pricing = JsonDocument.Parse(await quote.Content.ReadAsStringAsync(token));
+                    Assert.Equal(total, pricing.RootElement.GetProperty("total").GetDecimal());
+                    Assert.Empty(sessionCalls);
+                    Assert.Contains("cs_test_previous_secret", await (await PayAsync()).Content.ReadAsStringAsync(token));
+                    Assert.Equal(["GET"], sessionCalls);
+                    await CheckUsesAsync(1, 0);
+
+                    // A different address costs the same. Do not replace a processing session or
+                    // give up its promotion if Stripe cannot confirm expiry.
+                    form["address.address1"] = "1 Test Street";
+                    sessionStatus = "complete";
+                    Assert.Contains("INVALID", await (await PayAsync()).Content.ReadAsStringAsync(token));
+                    Assert.Equal(["GET", "GET"], sessionCalls);
+                    sessionStatus = "open";
+                    rejectExpiry = true;
+                    Assert.Contains("INVALID", await (await PayAsync()).Content.ReadAsStringAsync(token));
+                    rejectExpiry = false;
+                    Assert.Equal("CREATED", (await orders.GetOrderAsync("cs_test_previous", token)).Status);
+                    await CheckUsesAsync(1, 0);
+                    Assert.Single(requests);
+                    requests.Clear();
                 }
             }
             using var response = await PayAsync();
             var body = await response.Content.ReadAsStringAsync(token);
             Assert.Contains("cs_test_checkout_secret_example", body);
+            if (pair)
+            {
+                Assert.Equal(["GET", "GET", "GET", "POST", "GET", "POST"], sessionCalls);
+                Assert.Equal("CANCELLED", (await orders.GetOrderAsync("cs_test_previous", token)).Status);
+                Assert.Equal(HttpStatusCode.OK, await NotifyAsync(client, totalPence, type: "checkout.session.expired",
+                    id: "cs_test_previous", status: "unpaid"));
+                await CheckUsesAsync(1, 0);
+            }
             Assert.DoesNotContain("sk_test_local", body);
             Assert.DoesNotContain("1 Test Street", body);
             Assert.True(response.Headers.CacheControl?.NoStore);
@@ -357,6 +434,7 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
                 await service.CancelAsync(SessionId, token);
                 await CheckUsesAsync(pair ? 1 : 2, 0);
             }
+            UsePendingSession(response);
             profile.UnitedKingdom.TrackingSurcharge = 9m;
             await profiles.UpdateProfileAsync(profile, token);
             const string returnUrl = "/Checkout/StripeReturn?session_id=" + SessionId;
@@ -399,6 +477,14 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             }
             var email = Assert.Single(Directory.GetFiles("TestEmails", "*confirmation.html"));
             Assert.Contains("SYNTHETIC-1", await File.ReadAllTextAsync(email, token));
+            if (!saleEnabled)
+            {
+                // A webhook can win the race with Back before the buyer has seen the return page.
+                profile.UnitedKingdom.TrackingSurcharge = 3.25m;
+                await profiles.UpdateProfileAsync(profile, token);
+                Assert.Contains("already been paid", await (await PayAsync()).Content.ReadAsStringAsync(token));
+                Assert.Single(requests);
+            }
             Assert.Contains("Payment confirmed", await client.GetStringAsync(returnUrl, token));
 
             if (code != null)
@@ -513,7 +599,7 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
         Assert.Equal(0, calls);
     }
 
-    private static async Task<WebApplication> StartApiAsync(RequestDelegate handler)
+    private static async Task<WebApplication> StartApiAsync(RequestDelegate handler, RequestDelegate previous = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.Logging.ClearProviders();
@@ -521,6 +607,11 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
         builder.WebHost.UseKestrel().UseUrls("http://127.0.0.1:0");
         var app = builder.Build();
         app.MapPost("/v1/checkout/sessions", handler);
+        if (previous != null)
+        {
+            app.MapGet("/v1/checkout/sessions/cs_test_previous", previous);
+            app.MapPost("/v1/checkout/sessions/cs_test_previous/expire", previous);
+        }
         await app.StartAsync(TestContext.Current.CancellationToken);
         return app;
     }

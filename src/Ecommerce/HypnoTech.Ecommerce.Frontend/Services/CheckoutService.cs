@@ -27,6 +27,19 @@ namespace HypnoTech.Ecommerce.Frontend.Services
         private readonly IStripeService _stripeService;
         private readonly CheckoutConfiguration _checkoutConfiguration;
         private readonly IPromotionService _promotions;
+        private readonly PendingStripeCheckout _pending;
+
+        public CheckoutService(IMerchRepository merchRepository, ICountryRepository countryRepository,
+            IPostageProfileRepository postageProfileRepository, IPayPalService payPalService,
+            IOrderRepository orderRepository, IEmailService emailService,
+            IDownloadCodeRepository downloadCodeRepository, IConfigAdminRepository config,
+            IStripeService stripeService, CheckoutConfiguration checkoutConfiguration, IPromotionService promotions,
+            PendingStripeCheckout pending)
+            : this(merchRepository, countryRepository, postageProfileRepository, payPalService,
+                orderRepository, emailService, downloadCodeRepository, config, stripeService, checkoutConfiguration, promotions)
+        {
+            _pending = pending;
+        }
 
         public CheckoutService(IMerchRepository merchRepository, ICountryRepository countryRepository,
             IPostageProfileRepository postageProfileRepository, IPayPalService payPalService,
@@ -178,10 +191,36 @@ namespace HypnoTech.Ecommerce.Frontend.Services
                 return StripeCreateResponse.Invalid("Stripe delivery is unavailable for the selected country.");
             }
 
-            return await StartPaymentAsync(details,
+            var fingerprint = PendingStripeCheckout.Fingerprint(details, address, summary.PromotionCode);
+            var previous = _pending == null ? null : await _pending.GetOrderAsync(cancellationToken);
+            if (previous?.Status is "COMPLETE" or "SHIPPED" && _pending.Matches(fingerprint))
+            {
+                _pending.Forget(previous.PaymentId);
+                return StripeCreateResponse.Invalid("This order has already been paid for. Please check your confirmation email.");
+            }
+            if (previous?.Status == "CREATED")
+            {
+                var resumed = await _stripeService.ResumePaymentAsync(previous, _pending.Matches(fingerprint),
+                    stripe, cancellationToken);
+                if (resumed.Status != "EXPIRED")
+                {
+                    return resumed;
+                }
+            }
+
+            var payment = await StartPaymentAsync(details,
                 () => _stripeService.CreatePaymentAsync(details, address, stripe, cancellationToken),
                 response => response.Status == "SUCCESS" ? response.Order : null,
                 StripeCreateResponse.Invalid, cancellationToken);
+            if (payment.Status == "SUCCESS" && payment.Order != null)
+            {
+                _pending?.Remember(payment.Order.PaymentId, fingerprint, details.GetLimitedPromotionIds());
+            }
+            else if (previous != null)
+            {
+                _pending.Forget(previous.PaymentId);
+            }
+            return payment;
         }
 
         private async Task<T> StartPaymentAsync<T>(CheckoutDetails details, Func<Task<T>> create,
@@ -240,7 +279,12 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             {
                 return null;
             }
-            return (await _orderRepository.GetOrderAsync(sessionId, cancellationToken))?.Status;
+            var status = (await _orderRepository.GetOrderAsync(sessionId, cancellationToken))?.Status;
+            if (status != "CREATED")
+            {
+                _pending?.Forget(sessionId);
+            }
+            return status;
         }
 
         public async Task<PaypalExecuteResponse> CompleteAsync(

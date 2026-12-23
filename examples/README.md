@@ -301,6 +301,18 @@ price and asks the buyer to review it before paying. Payment confirmation
 turns a reservation into a redemption. Failed payment creation, PayPal
 cancellation and verified Stripe expiry or asynchronous failure release it.
 
+With Stripe enabled, choose **Back to delivery** and pay again in the same
+browser. Keeping the basket, price, promotion and address unchanged reopens
+the same Stripe session. Reloading checkout and re-entering the same details
+also works. The admin count stays at one reservation. A second browser
+cannot use the reserved discount.
+
+Change the address or delivery method and choose **Pay with Stripe** again.
+Checkout confirms expiry of the old session before cancelling the pending
+order and starting its replacement. Editing the form alone leaves the
+session open. If Stripe cannot confirm expiry or payment is processing,
+checkout keeps the reservation and stops.
+
 The calculation-only preview stops before payment. The local integration
 tests exercise reservations using synthetic payment responses. Closing a
 browser leaves an open payment pending. PayPal orders abandoned without a

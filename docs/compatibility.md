@@ -118,6 +118,15 @@ by moving it to `EXECUTING`. This prevents a cancellation from releasing a
 use while PayPal processes payment. Custom repositories must return null when another
 caller already completed or cancelled the order to prevent duplicate fulfilment.
 
+The built-in checkout uses a protected, HTTP-only session cookie named
+`stripe_checkout` to recognise a pending order in the same browser. It contains
+the session ID, a digest of the priced checkout and the IDs of reserved
+promotions. Keep ASP.NET Core Data Protection keys available across restarts
+and instances. Existing orders without a cookie still use the webhook flow.
+No migration is needed for session reuse. Custom `IStripeService` implementations
+can implement `ResumePaymentAsync` to resume an unchanged payment or confirm
+expiry before replacement. The default method declines the restart.
+
 Payment secrets remain in the configuration database. The initial page and
 CMS JSON downloads omit their values. An administrator with the `config` role
 can use **Reveal** to fetch one stored secret at a time. Keep a separate secure

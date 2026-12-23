@@ -10,6 +10,8 @@ namespace HypnoTech.Ecommerce.Frontend.Startup
     {
         public static void AddEcommerce(this IServiceCollection services, IConfiguration configuration)
         {
+            services.AddHttpContextAccessor();
+            services.AddScoped<PendingStripeCheckout>();
             services.AddScoped<IPromotionService, PromotionService>();
             services.AddTransient<IBasketService, BasketService>();
             services.AddTransient<ICheckoutService, CheckoutService>();

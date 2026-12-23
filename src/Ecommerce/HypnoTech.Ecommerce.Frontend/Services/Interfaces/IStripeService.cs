@@ -12,6 +12,10 @@ namespace HypnoTech.Ecommerce.Frontend.Services.Interfaces
         Task<StripeCreateResponse> CreatePaymentAsync(CheckoutDetails details, PostageAddress address,
             StripeConfig config, CancellationToken cancellationToken = default);
 
+        Task<StripeCreateResponse> ResumePaymentAsync(Order order, bool unchanged,
+            StripeConfig config, CancellationToken cancellationToken = default) =>
+            Task.FromResult(StripeCreateResponse.Invalid("Stripe checkout is unavailable."));
+
         Task<StripeWebhookResponse> ProcessWebhookAsync(string body, string signature,
             StripeConfig config, CancellationToken cancellationToken = default);
     }
