@@ -9,6 +9,71 @@ namespace HypnoTech.Demo.EndToEndTests;
 public sealed class PromotionTests(DemoEndToEndFixture fixture) : DemoPageTest(fixture)
 {
     [Fact]
+    public Task Free_uk_delivery_can_be_previewed_applied_automatically_or_unlocked_with_a_code() =>
+        RunJourneyAsync(nameof(Free_uk_delivery_can_be_previewed_applied_automatically_or_unlocked_with_a_code), async page =>
+        {
+            await LoginAsync(page);
+            await page.GotoAsync($"{Fixture.AdminUrl}/Settings/Promotions");
+            var add = page.Locator("details").Filter(new() { HasText = "Add Promotion" });
+            await add.Locator("summary").ClickAsync();
+            await add.GetByLabel("Promotion name").FillAsync("Postage offer");
+            await add.GetByLabel("Offer type").SelectOptionAsync("FreeDelivery");
+            await Expect(add.GetByLabel("Discount value")).ToBeHiddenAsync();
+            await Expect(add.GetByLabel("Qualifying items")).ToBeHiddenAsync();
+            await add.GetByLabel("Enabled").CheckAsync();
+            await add.GetByLabel("Minimum spend").FillAsync("28");
+            await add.GetByLabel("Maximum total uses").FillAsync("1");
+            await add.GetByText("Preview basket").ClickAsync();
+            var preview = add.Locator(".promotion-preview");
+            await preview.GetByLabel("Basket item").SelectOptionAsync(
+                new SelectOptionValue { Label = "Lantern House risograph · Amber" });
+            await preview.GetByText("Add item", new() { Exact = true }).ClickAsync();
+            await Expect(preview).ToContainTextAsync("£14.00 more");
+            await preview.GetByLabel("Increase quantity").ClickAsync();
+            await Expect(preview).ToContainTextAsync("qualifies for free UK standard delivery");
+            await add.GetByText("Save", new() { Exact = true }).ClickAsync();
+            var saved = page.Locator("details").Filter(new() { HasText = "Postage offer" });
+            await Expect(saved.Locator("summary")).ToContainTextAsync("Free UK delivery from £28.00");
+
+            var shop = await page.Context.NewPageAsync();
+            await shop.GotoAsync($"{Fixture.WebsiteUrl}/shop/lantern-house-risograph");
+            await shop.GetByRole(AriaRole.Button, new() { Name = "Add to basket", Exact = true }).ClickAsync();
+            var drawer = shop.GetByTestId("persistent-basket");
+            await Expect(drawer).ToContainTextAsync("£14.00 more");
+            await drawer.GetByText("Review demo checkout").ClickAsync();
+            var checkout = shop.GetByTestId("checkout-page");
+            var total = checkout.Locator(".total dd");
+            var country = shop.GetByLabel("Delivery country");
+            await country.SelectOptionAsync("GB");
+            await Expect(total).ToHaveTextAsync("£17.50");
+            await checkout.GetByLabel("Increase quantity").ClickAsync();
+            await Expect(total).ToHaveTextAsync("£28.00");
+            await Expect(checkout).ToContainTextAsync("You save £4.50");
+            await shop.GetByLabel("Delivery method").SelectOptionAsync(new SelectOptionValue { Index = 1 });
+            await Expect(total).ToHaveTextAsync("£32.00");
+            await shop.GetByLabel("Delivery method").SelectOptionAsync(new SelectOptionValue { Index = 0 });
+            await country.SelectOptionAsync("FR");
+            await Expect(total).ToHaveTextAsync("£37.00");
+
+            await saved.Locator("summary").ClickAsync();
+            await saved.GetByLabel("Promotion code").FillAsync("POST");
+            await saved.GetByText("Save", new() { Exact = true }).ClickAsync();
+            await Expect(saved.Locator("summary")).ToContainTextAsync("POST");
+            await country.SelectOptionAsync("GB");
+            await Expect(total).ToHaveTextAsync("£32.50");
+            await checkout.GetByLabel("Discount code").FillAsync("post");
+            await checkout.GetByText("Apply", new() { Exact = true }).ClickAsync();
+            await Expect(total).ToHaveTextAsync("£28.00");
+            await checkout.GetByLabel("Reduce quantity").ClickAsync();
+            await Expect(total).ToHaveTextAsync("£17.50");
+            await Expect(checkout).ToContainTextAsync("£14.00 more");
+            await page.ReloadAsync();
+            await Expect(saved.Locator("summary")).ToContainTextAsync("0 redeemed · 0 reserved · 1 remaining");
+            await saved.Locator("summary").ClickAsync();
+            await DeleteAsync(page, saved);
+        });
+
+    [Fact]
     public Task A_disabled_draft_can_be_previewed_and_repriced_on_mobile_without_saving() =>
         RunJourneyAsync(nameof(A_disabled_draft_can_be_previewed_and_repriced_on_mobile_without_saving), async page =>
         {

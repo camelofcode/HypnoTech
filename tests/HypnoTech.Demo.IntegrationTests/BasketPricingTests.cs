@@ -35,6 +35,116 @@ public sealed class BasketPricingTests
         MaximumUsesPerOrder = 1
     };
 
+    private static Promotion FreeDelivery(string code = null) => new()
+    {
+        Id = "delivery",
+        Name = "Free UK delivery",
+        Type = PromotionType.FreeDelivery,
+        Enabled = true,
+        MinimumSpend = 25m,
+        MaximumTotalUses = 2,
+        Code = code
+    };
+
+    [Fact]
+    public void Free_uk_delivery_uses_the_discounted_goods_total_and_reserves_only_real_savings()
+    {
+        var pricing = new BasketPricing(Basket("album", "ep", "live"), Catalogue());
+        var delivery = FreeDelivery();
+        var offers = new[] { Discovery(), delivery };
+        var preview = pricing.Calculate(offers, Now);
+        Assert.Contains("free UK standard delivery", preview.DeliveryMessage);
+        Assert.Null(preview.DeliveryDiscount);
+        Assert.Empty(preview.GetLimitedPromotionIds());
+
+        pricing.Delivery = ("UK", 4.50m);
+        var quote = pricing.Calculate(offers, Now);
+        Assert.Equal(25m, quote.SubTotal);
+        Assert.Equal(5m, quote.Discount);
+        Assert.Equal(4.50m, quote.DeliveryDiscount.Amount);
+        Assert.Equal(["delivery"], quote.GetLimitedPromotionIds());
+
+        delivery.MinimumSpend = 25.01m;
+        var below = pricing.Calculate(offers, Now);
+        Assert.Null(below.DeliveryDiscount);
+        Assert.Contains("£0.01 more", below.DeliveryMessage);
+        delivery.MinimumSpend = 25m;
+        pricing.Delivery = ("EU", 8m);
+        Assert.Null(pricing.Calculate(offers, Now).DeliveryDiscount);
+        pricing.Delivery = ("UK", 0m);
+        Assert.Empty(pricing.Calculate(offers, Now).GetLimitedPromotionIds());
+    }
+
+    [Fact]
+    public void Delivery_codes_respect_the_destination_dates_and_usage_limits()
+    {
+        var basket = Basket("album", "ep", "live");
+        var offer = FreeDelivery("POST");
+        var pricing = new BasketPricing(basket, Catalogue()) { Delivery = ("UK", 4m) };
+        Assert.Null(pricing.Calculate([offer], Now).DeliveryDiscount);
+        basket.PromotionCode = " post ";
+        pricing = new BasketPricing(basket, Catalogue()) { Delivery = ("UK", 4m) };
+        var quote = pricing.Calculate([offer], Now);
+        Assert.Equal("POST", quote.AppliedPromotionCode);
+        Assert.Equal("delivery", quote.DeliveryDiscount.PromotionId);
+        Assert.Contains("£4.00", quote.PromotionCodeMessage);
+        offer.ReservedUses = 2;
+        Assert.Contains("reserved", pricing.Calculate([offer], Now).PromotionCodeMessage);
+        offer.ReservedUses = 0;
+        offer.EndsAt = Now;
+        Assert.Null(pricing.Calculate([offer], Now).DeliveryDiscount);
+        offer.EndsAt = null;
+        pricing.Delivery = ("EU", 7.50m);
+        var overseas = pricing.Calculate([offer], Now);
+        Assert.Null(overseas.AppliedPromotionCode);
+        Assert.Contains("UK", overseas.PromotionCodeMessage);
+    }
+
+    [Fact]
+    public void An_item_code_cannot_raise_the_delivered_total_by_losing_automatic_free_delivery()
+    {
+        var basket = Basket("album", "ep", "live");
+        basket.PromotionCode = "SAVE";
+        var item = Discovery();
+        item.Code = "SAVE";
+        var delivery = FreeDelivery();
+        delivery.MinimumSpend = 30m;
+        var pricing = new BasketPricing(basket, Catalogue()) { Delivery = ("UK", 6m) };
+        var quote = pricing.Calculate([item, delivery], Now);
+        Assert.Equal(30m, quote.SubTotal);
+        Assert.Equal(6m, quote.DeliveryDiscount.Amount);
+        Assert.Null(quote.AppliedPromotionCode);
+        Assert.Contains("automatic", quote.PromotionCodeMessage);
+
+        pricing.Delivery = ("UK", 3m);
+        quote = pricing.Calculate([item, delivery], Now);
+        Assert.Equal(25m, quote.SubTotal);
+        Assert.Null(quote.DeliveryDiscount);
+        Assert.Equal("SAVE", quote.AppliedPromotionCode);
+    }
+
+    [Fact]
+    public void Delivery_can_stack_with_an_item_code_but_only_one_offer_can_use_the_same_code()
+    {
+        var basket = Basket("album", "ep", "live");
+        basket.PromotionCode = "SAVE";
+        var item = Discovery();
+        item.Code = "SAVE";
+        var delivery = FreeDelivery();
+        var pricing = new BasketPricing(basket, Catalogue()) { Delivery = ("UK", 6m) };
+        var both = pricing.Calculate([item, delivery], Now);
+        Assert.Equal(25m, both.SubTotal);
+        Assert.Equal(6m, both.DeliveryDiscount.Amount);
+        delivery.Code = "SAVE";
+        var cheaper = pricing.Calculate([item, delivery], Now);
+        Assert.Equal(30m, cheaper.SubTotal);
+        Assert.Equal(6m, cheaper.DeliveryDiscount.Amount);
+        pricing.Delivery = ("UK", 3m);
+        var other = pricing.Calculate([item, delivery], Now);
+        Assert.Equal(25m, other.SubTotal);
+        Assert.Null(other.DeliveryDiscount);
+    }
+
     [Theory]
     [InlineData("album", "ep", "live")]
     [InlineData("live", "album", "ep")]

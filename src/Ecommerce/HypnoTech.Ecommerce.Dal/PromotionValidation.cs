@@ -26,7 +26,16 @@ namespace HypnoTech.Ecommerce.Dal
             {
                 return "The end must be after the start.";
             }
-            if (!ValidSelection(promotion.QualifyingProducts))
+            if (promotion.Type == PromotionType.FreeDelivery)
+            {
+                // Free standard postage applies once to the whole order.
+                promotion.QualifyingProducts = [];
+                promotion.RequiredQuantity = 1;
+                promotion.MaximumUsesPerOrder = null;
+                promotion.DiscountType = DiscountType.Percentage;
+                promotion.DiscountAmount = 0;
+            }
+            else if (!ValidSelection(promotion.QualifyingProducts))
             {
                 return "Choose at least one qualifying item.";
             }
@@ -52,7 +61,8 @@ namespace HypnoTech.Ecommerce.Dal
             {
                 return "Enter a positive quantity and a non-negative minimum spend in pounds and pence.";
             }
-            if (promotion.DiscountAmount <= 0 || decimal.Round(promotion.DiscountAmount, 2) != promotion.DiscountAmount)
+            if (promotion.Type != PromotionType.FreeDelivery &&
+                (promotion.DiscountAmount <= 0 || decimal.Round(promotion.DiscountAmount, 2) != promotion.DiscountAmount))
             {
                 return "Enter a positive discount with up to two decimal places.";
             }

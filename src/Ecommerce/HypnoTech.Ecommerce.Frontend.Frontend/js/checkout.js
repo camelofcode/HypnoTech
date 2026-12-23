@@ -65,7 +65,8 @@ function CheckoutViewModel(countries) {
         self.postage(quote ? quote.postage : 0);
         self.total(quote ? quote.total : 0);
         if (quote) {
-            options.push(new DeliveryOptionsViewModel("Standard delivery (" + self.formattedPostage() + ")", false));
+            var standard = quote.deliveryDiscount ? "Free standard delivery" : "Standard delivery (" + self.formattedPostage() + ")";
+            options.push(new DeliveryOptionsViewModel(standard, false));
             if (surcharge != null) {
                 var tracked = utilities.formatCurrency(quote.postage + surcharge);
                 options.push(new DeliveryOptionsViewModel("Tracked delivery (" + tracked + ")", true));

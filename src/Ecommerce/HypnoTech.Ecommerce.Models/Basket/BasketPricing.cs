@@ -14,6 +14,9 @@ namespace HypnoTech.Ecommerce.Models.Basket
         // Only the storefront basket requests suggestions. Payment quotes just price the submitted items.
         public int RewardChoiceLimit { get; init; }
 
+        // Basket and admin previews have no confirmed destination or postage yet.
+        public (string Region, decimal Postage)? Delivery { get; set; }
+
         // Postage still uses every physical unit in the original basket order.
         public IEnumerable<MerchItem> Merchandise => _units.Select(unit => unit.Product);
 
@@ -49,19 +52,28 @@ namespace HypnoTech.Ecommerce.Models.Basket
             }
 
             var at = now ?? DateTimeOffset.UtcNow;
-            var active = promotions.Where(p => p.Enabled && p.DiscountAmount > 0 &&
+            var active = promotions.Where(p => p.Enabled && (p.Type == PromotionType.FreeDelivery || p.DiscountAmount > 0) &&
                 (p.StartsAt == null || p.StartsAt <= at) && (p.EndsAt == null || at < p.EndsAt)).ToArray();
-            var automatic = active.Where(p => p.RemainingUses != 0 && string.IsNullOrWhiteSpace(p.Code)).ToArray();
+            var automatic = active.Where(p => p.Type != PromotionType.FreeDelivery &&
+                p.RemainingUses != 0 && string.IsNullOrWhiteSpace(p.Code)).ToArray();
             var matching = active.Where(p => !string.IsNullOrEmpty(_promotionCode) &&
                     string.Equals(p.Code?.Trim(), _promotionCode, StringComparison.OrdinalIgnoreCase))
                 .OrderBy(p => p.Id, StringComparer.Ordinal).ToArray();
 
-            var codes = matching.Where(p => p.RemainingUses != 0).ToArray();
+            var codes = matching.Where(p => p.Type != PromotionType.FreeDelivery && p.RemainingUses != 0).ToArray();
             var lines = basket.Items;
             basket.Items = BestPrice(lines, automatic, codes);
-            if (!string.IsNullOrEmpty(_promotionCode))
+            var delivery = active.Where(p => p.Type == PromotionType.FreeDelivery && p.RemainingUses != 0 &&
+                    (string.IsNullOrWhiteSpace(p.Code) || matching.Contains(p)))
+                .OrderBy(p => p.MinimumSpend).ThenBy(p => p.Id, StringComparer.Ordinal).ToArray();
+            if (delivery.Length > 0 && lines.Count > 0)
             {
-                var saving = basket.Items.Where(item => !string.IsNullOrEmpty(item.PromotionCode)).Sum(item => item.Discount);
+                ApplyDelivery(basket, lines, automatic, delivery);
+            }
+            if (!string.IsNullOrEmpty(_promotionCode) && basket.PromotionCodeMessage == null)
+            {
+                var saving = basket.DeliveryDiscount?.PromotionCode != null ? basket.DeliveryDiscount.Amount
+                    : basket.Items.Where(item => !string.IsNullOrEmpty(item.PromotionCode)).Sum(item => item.Discount);
                 basket.PromotionCodeMessage = saving > 0
                     ? $"Code applied. You save {Currency(saving)} with this code."
                     : ExplainUnusedCode(lines, matching, basket.Discount);
@@ -71,6 +83,80 @@ namespace HypnoTech.Ecommerce.Models.Basket
                 basket.RewardChoices.AddRange(RewardChoices(basket, lines, automatic, codes).Take(RewardChoiceLimit));
             }
             return basket;
+        }
+
+        private void ApplyDelivery(BasketDetails basket, List<BasketItemDetails> lines,
+            Promotion[] automatic, Promotion[] offers)
+        {
+            var automaticOffer = offers.FirstOrDefault(p => string.IsNullOrWhiteSpace(p.Code));
+            var codeOffer = offers.FirstOrDefault(p => !string.IsNullOrWhiteSpace(p.Code));
+            if (Delivery is { Region: not "UK" } or { Postage: <= 0 })
+            {
+                if (codeOffer != null && basket.AppliedPromotionCode == null)
+                {
+                    basket.PromotionCodeMessage = Delivery.Value.Region != "UK"
+                        ? "This code is for UK delivery only." : "Standard delivery is already free.";
+                }
+                return;
+            }
+
+            // A code can pay for goods or postage, never both. Compare the delivered totals
+            // if an item code would also take the order below an automatic offer's threshold.
+            if (basket.AppliedPromotionCode != null && Delivery.HasValue &&
+                (automaticOffer == null || automaticOffer.MinimumSpend > basket.SubTotal))
+            {
+                var withoutCode = PromotionPricing.Apply(lines, automatic);
+                var subtotal = withoutCode.Sum(i => i.RowPrice);
+                if (subtotal >= offers[0].MinimumSpend && subtotal <= basket.SubTotal + Delivery.Value.Postage)
+                {
+                    basket.Items = withoutCode;
+                    if (automaticOffer?.MinimumSpend <= subtotal)
+                    {
+                        basket.PromotionCodeMessage = "The automatic free delivery offer saves at least as much as this code.";
+                    }
+                }
+            }
+
+            var offer = automaticOffer;
+            if (basket.AppliedPromotionCode == null && codeOffer != null &&
+                (automaticOffer == null || basket.SubTotal < automaticOffer.MinimumSpend))
+            {
+                offer = codeOffer;
+            }
+            if (offer == null)
+            {
+                return;
+            }
+
+            var missing = offer.MinimumSpend - basket.SubTotal;
+            var message = missing > 0 ? $"Spend {Currency(missing)} more for free UK standard delivery."
+                : "Your basket qualifies for free UK standard delivery. Tracking costs extra.";
+            if (missing <= 0 && Delivery.HasValue)
+            {
+                basket.DeliveryDiscount = new DeliveryDiscount
+                {
+                    PromotionId = offer.Id,
+                    PromotionName = offer.Name,
+                    PromotionCode = offer.Code,
+                    Amount = Delivery.Value.Postage,
+                    Limited = offer.MaximumTotalUses.HasValue
+                };
+                message = $"Free UK standard delivery. You save {Currency(Delivery.Value.Postage)}.";
+            }
+
+            if (offer.Code == null)
+            {
+                basket.DeliveryMessage = message;
+                if (codeOffer != null && basket.AppliedPromotionCode == null && missing <= 0 &&
+                    basket.PromotionCodeMessage == null)
+                {
+                    basket.PromotionCodeMessage = "Standard delivery is already free with an automatic offer.";
+                }
+            }
+            else if (basket.DeliveryDiscount == null)
+            {
+                basket.PromotionCodeMessage = message;
+            }
         }
 
         private BasketDetails BuildBasket()
@@ -169,6 +255,10 @@ namespace HypnoTech.Ecommerce.Models.Basket
                     {
                         message = "This code has reached its total use limit.";
                     }
+                    continue;
+                }
+                if (code.Type == PromotionType.FreeDelivery)
+                {
                     continue;
                 }
                 var eligible = PromotionPricing.QualifyingLines(lines, code);

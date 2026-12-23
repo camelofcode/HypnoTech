@@ -66,6 +66,7 @@ namespace HypnoTech.Ecommerce.Frontend.Services
                 Code = code?.Trim().ToUpperInvariant(),
                 details.Tracked,
                 details.Postage,
+                details.DeliveryDiscount,
                 details.SpecialDeliveryCost,
                 address.Name,
                 address.Address1,

@@ -13,13 +13,24 @@ namespace HypnoTech.Ecommerce.Models.Basket
 
         public decimal SubTotal => Items.Sum(p => p.RowPrice);
 
-        public string AppliedPromotionCode => Items.FirstOrDefault(item =>
+        public DeliveryDiscount DeliveryDiscount { get; set; }
+
+        public string DeliveryMessage { get; set; }
+
+        public string AppliedPromotionCode => DeliveryDiscount?.PromotionCode ?? Items.FirstOrDefault(item =>
             item.Discount > 0 && !string.IsNullOrEmpty(item.PromotionCode))?.PromotionCode;
 
         public string PromotionCodeMessage { get; set; }
 
-        public string[] GetLimitedPromotionIds() => Items.Where(i => i.Limited && i.UnitDiscount > 0)
-            .Select(i => i.PromotionId).Distinct().ToArray();
+        public string[] GetLimitedPromotionIds()
+        {
+            var ids = Items.Where(i => i.Limited && i.UnitDiscount > 0).Select(i => i.PromotionId);
+            if (DeliveryDiscount is { Limited: true, Amount: > 0 })
+            {
+                ids = ids.Append(DeliveryDiscount.PromotionId);
+            }
+            return ids.Distinct().ToArray();
+        }
 
         public List<BasketReward> RewardChoices { get; } = [];
 

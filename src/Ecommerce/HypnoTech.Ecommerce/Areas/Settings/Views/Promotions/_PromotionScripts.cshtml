@@ -105,7 +105,14 @@
             const moneyOff = fields.Type.value === 'MoneyOff';
             const percent = fields.DiscountType.value === 'Percentage';
             rewards.hidden = rewards.disabled = !buyGet;
-            perOrder.hidden = fields.MaximumUsesPerOrder.disabled = moneyOff;
+            const delivery = fields.Type.value === 'FreeDelivery';
+            form.querySelectorAll('.item-only').forEach(function (group) {
+                group.hidden = group.disabled = delivery;
+            });
+            form.querySelector('.spend-help').textContent = delivery
+                ? 'Free UK standard delivery at or above this spend after item discounts. Tracking costs extra.'
+                : 'Qualifying items only, excluding postage.';
+            perOrder.hidden = fields.MaximumUsesPerOrder.disabled = moneyOff || delivery;
             fields.DiscountAmount.max = percent ? '100' : '';
             form.querySelector('.discount-unit').textContent = percent ? '(%)' : '(£)';
             form.querySelector('.discount-help').textContent = buyGet

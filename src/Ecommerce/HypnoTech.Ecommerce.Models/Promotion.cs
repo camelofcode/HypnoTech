@@ -7,7 +7,8 @@ namespace HypnoTech.Ecommerce.Models
     {
         Sale,
         MoneyOff,
-        BuyXGetY
+        BuyXGetY,
+        FreeDelivery
     }
 
     public enum DiscountType

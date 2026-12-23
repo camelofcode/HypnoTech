@@ -41,7 +41,7 @@
             <tr>
                 <td class="bg-light"><strong>Discount</strong></td>
                 <td class="text-right">
-                    @if (!string.IsNullOrEmpty(Model.PromotionCode))
+                    @if (Model.DeliveryDiscount?.PromotionCode == null && !string.IsNullOrEmpty(Model.PromotionCode))
                     {
                         <span>Code @Model.PromotionCode · </span>
                     }
@@ -59,6 +59,16 @@
             <td class="bg-light"><strong>Postage</strong></td>
             <td>
                 <div class="text-right">@Model.Postage.ToString("C", culture) @(Model.Tracked ? "(Tracked delivery)" : string.Empty)</div>
+                @if (Model.DeliveryDiscount is { } delivery)
+                {
+                    <div class="text-right">
+                        @delivery.PromotionName · @delivery.AmountDisplay saved on standard delivery
+                        @if (delivery.PromotionCode != null)
+                        {
+                            <span> · Code @delivery.PromotionCode</span>
+                        }
+                    </div>
+                }
             </td>
         </tr>
         <tr>

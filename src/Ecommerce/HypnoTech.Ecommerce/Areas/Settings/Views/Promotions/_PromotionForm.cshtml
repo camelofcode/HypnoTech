@@ -28,6 +28,7 @@
                 <option value="Sale" selected="@(offer.Type == PromotionType.Sale)">Sale</option>
                 <option value="MoneyOff" selected="@(offer.Type == PromotionType.MoneyOff)">Money off</option>
                 <option value="BuyXGetY" selected="@(offer.Type == PromotionType.BuyXGetY)">Buy X get Y</option>
+                <option value="FreeDelivery" selected="@(offer.Type == PromotionType.FreeDelivery)">Free UK delivery</option>
             </select>
         </div>
         <div class="form-group col-md-2 pt-md-4">
@@ -58,20 +59,20 @@
     <fieldset class="border-top pt-3">
         <legend class="h5 float-left mb-3">Qualifying purchase</legend>
         <div class="form-row clearfix">
-            <div class="form-group col-md-6">
+            <fieldset class="form-group col-md-6 item-only">
                 <label for="@prefix-quantity">Minimum quantity</label>
                 <input class="form-control" id="@prefix-quantity" type="number" min="1" name="RequiredQuantity" value="@offer.RequiredQuantity" required />
-            </div>
+            </fieldset>
             <div class="form-group col-md-6">
                 <label for="@prefix-spend">Minimum spend (£)</label>
                 <input class="form-control" id="@prefix-spend" type="number" min="0" step="0.01" name="MinimumSpend"
                        value="@offer.MinimumSpend.ToString("F2", CultureInfo.InvariantCulture)" required />
-                <small class="form-text text-muted">Qualifying items only, excluding postage.</small>
+                <small class="form-text text-muted spend-help">Qualifying items only, excluding postage.</small>
             </div>
         </div>
-        <div class="qualifying-products">
+        <fieldset class="qualifying-products item-only">
             @await Html.PartialAsync("_Products", qualifying)
-        </div>
+        </fieldset>
     </fieldset>
 
     <fieldset class="reward-products border-top pt-3">
@@ -86,7 +87,7 @@
             The cheaper item is free.</p>
     </fieldset>
 
-    <fieldset class="border-top pt-3">
+    <fieldset class="border-top pt-3 item-only">
         <legend class="h5 float-left mb-3">Discount</legend>
         <div class="form-row">
             <div class="form-group col-md-6">
@@ -102,6 +103,12 @@
                        value="@(offer.DiscountAmount > 0 ? offer.DiscountAmount.ToString("0.##", CultureInfo.InvariantCulture) : null)" />
                 <small class="form-text text-muted discount-help"></small>
             </div>
+        </div>
+    </fieldset>
+
+    <fieldset class="border-top pt-3">
+        <legend class="h5 float-left mb-3">Usage limits</legend>
+        <div class="form-row clearfix">
             <div class="form-group col-md-6 per-order">
                 <label for="@prefix-per-order">Maximum uses per order</label>
                 <input class="form-control" id="@prefix-per-order" name="MaximumUsesPerOrder" type="number" min="1"

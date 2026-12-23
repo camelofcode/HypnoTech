@@ -6,7 +6,8 @@
 <p>{{IntroLine}}</p>
 <p>{{Body}}</p>
 <ul>{{#each Order.Items}}<li>{{Quantity}} × {{Item}} at {{RowPriceDisplay}} each{{#if PromotionName}} ({{PromotionName}}){{/if}}</li>{{/each}}</ul>
-{{#if Order.DiscountDisplay}}<p>Discount {{Order.DiscountDisplay}}{{#if Order.PromotionCode}} · Code {{Order.PromotionCode}}{{/if}} included above</p>{{/if}}
+{{#if Order.DiscountDisplay}}<p>Discount {{Order.DiscountDisplay}}{{#unless Order.DeliveryDiscount.PromotionCode}}{{#if Order.PromotionCode}} · Code {{Order.PromotionCode}}{{/if}}{{/unless}} included above</p>{{/if}}
+{{#if Order.DeliveryDiscount}}<p>{{Order.DeliveryDiscount.PromotionName}} · {{Order.DeliveryDiscount.AmountDisplay}} saved on standard delivery{{#if Order.DeliveryDiscount.PromotionCode}} · Code {{Order.DeliveryDiscount.PromotionCode}}{{/if}}</p>{{/if}}
 <p>Delivery {{Order.PostageDisplay}}{{#if Order.Tracked}} (tracked){{/if}}</p>
 <p><strong>Total {{Order.TotalDisplay}}</strong></p>
 <p>{{Order.Address.Name}}<br>{{Order.Address.Address1}}<br>

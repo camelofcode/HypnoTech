@@ -112,12 +112,7 @@ namespace HypnoTech.Ecommerce.Frontend.Services
                 return null;
             }
 
-            var basket = _promotions == null ? pricing.Calculate() : await _promotions.CalculateAsync(pricing, cancellationToken);
-            var details = new CheckoutDetails(summary.SpecialDelivery)
-            {
-                PromotionCodeMessage = basket.PromotionCodeMessage,
-                Items = basket.Items.OrderBy(item => item.DisplayName).ToList()
-            };
+            var details = new CheckoutDetails(summary.SpecialDelivery);
             foreach (var item in pricing.Merchandise)
             {
                 var profile = await _postageProfileRepository.GetProfileAsync(item.PostageProfile, cancellationToken);
@@ -128,6 +123,13 @@ namespace HypnoTech.Ecommerce.Frontend.Services
                 details.AddPostage(item, profile, region);
             }
 
+            pricing.Delivery = (region, details.Postage);
+            var basket = _promotions == null ? pricing.Calculate() : await _promotions.CalculateAsync(pricing, cancellationToken);
+            details.Items = basket.Items.OrderBy(item => item.DisplayName).ToList();
+            details.PromotionCodeMessage = basket.PromotionCodeMessage;
+            details.DeliveryMessage = basket.DeliveryMessage;
+            details.DeliveryDiscount = basket.DeliveryDiscount;
+            details.Postage -= basket.DeliveryDiscount?.Amount ?? 0m;
             return details;
         }
 
@@ -245,6 +247,7 @@ namespace HypnoTech.Ecommerce.Frontend.Services
                 if (order != null)
                 {
                     order.PromotionReservationId = reservationId;
+                    order.DeliveryDiscount = details.DeliveryDiscount;
                     await _orderRepository.SaveOrderAsync(order, cancellationToken);
                     reservationId = null; // The pending order now owns the reservation.
                 }

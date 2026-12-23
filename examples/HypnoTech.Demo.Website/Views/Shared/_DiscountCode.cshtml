@@ -12,6 +12,7 @@
             </fieldset>
         </form>
         <div role="status" data-bind="text: message, css: { 'sale-saving': applied }"></div>
+        <div role="status" class="sale-saving" data-bind="text: deliveryMessage, visible: deliveryMessage"></div>
         <button type="button" class="text-button" data-bind="visible: submitted, click: remove, disable: $parent.processing && $parent.processing()">Remove code</button>
     </div>
 }

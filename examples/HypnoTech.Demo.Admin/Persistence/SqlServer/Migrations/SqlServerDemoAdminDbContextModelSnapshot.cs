@@ -852,6 +852,32 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
 
             modelBuilder.Entity("HypnoTech.Ecommerce.Models.Order", b =>
                 {
+                    b.OwnsOne("HypnoTech.Ecommerce.Models.DeliveryDiscount", "DeliveryDiscount", b1 =>
+                        {
+                            b1.Property<string>("OrderPaymentId")
+                                .HasColumnType("nvarchar(450)");
+
+                            b1.Property<decimal>("Amount")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("decimal(18,2)");
+
+                            b1.Property<string>("PromotionCode")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("PromotionId")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("PromotionName")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.HasKey("OrderPaymentId");
+
+                            b1.ToTable("orders");
+
+                            b1.WithOwner()
+                                .HasForeignKey("OrderPaymentId");
+                        });
+
                     b.OwnsMany("HypnoTech.Ecommerce.Models.OrderItem", "Items", b1 =>
                         {
                             b1.Property<int>("PersistenceId")
@@ -936,6 +962,8 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
 
                     b.Navigation("Address")
                         .IsRequired();
+
+                    b.Navigation("DeliveryDiscount");
 
                     b.Navigation("Items");
                 });

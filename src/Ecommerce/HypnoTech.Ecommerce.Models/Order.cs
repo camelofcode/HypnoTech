@@ -45,7 +45,10 @@ namespace HypnoTech.Ecommerce.Models
 
         public string DiscountDisplay => Discount > 0m ? Discount.ToString("C", new CultureInfo("en-GB")) : null;
 
-        public string PromotionCode => Items?.FirstOrDefault(item => !string.IsNullOrEmpty(item.PromotionCode))?.PromotionCode;
+        public DeliveryDiscount DeliveryDiscount { get; set; }
+
+        public string PromotionCode => DeliveryDiscount?.PromotionCode ??
+            Items?.FirstOrDefault(item => !string.IsNullOrEmpty(item.PromotionCode))?.PromotionCode;
 
         public decimal SubTotal { get; set; }
 

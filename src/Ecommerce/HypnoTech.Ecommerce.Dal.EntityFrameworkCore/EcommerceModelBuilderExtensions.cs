@@ -95,6 +95,9 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
                 entity.Ignore(order => order.Discount);
                 entity.Ignore(order => order.DiscountDisplay);
                 entity.Ignore(order => order.PromotionCode);
+                var delivery = entity.OwnsOne(order => order.DeliveryDiscount);
+                delivery.Property(d => d.Amount).HasPrecision(18, 2);
+                delivery.Ignore(d => d.AmountDisplay);
                 entity.Property(order => order.Postage).HasPrecision(18, 2);
                 entity.Property(order => order.Total).HasPrecision(18, 2);
                 entity.Property(order => order.SubTotal).HasPrecision(18, 2);

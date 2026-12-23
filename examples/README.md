@@ -208,8 +208,10 @@ scheduled period. New offers start disabled.
 - For a discovery offer, choose **Buy X get Y**. Select the Amber risograph
   as the qualifying item and Listening room field notes as the reward. Set
   the discount to 50% and the maximum uses per order to one.
+- For [free UK delivery](#try-free-uk-delivery), set the minimum spend after
+  item discounts. Tracking still costs extra.
 
-Lantern House enables **Sale**, **Money off** and **Buy X get Y** with
+Lantern House enables all four offer types with
 `Ecommerce:PromotionsEnabled` in Website. Tick **Enabled** to activate an
 offer. The start time is inclusive and the end time is exclusive. Leave
 **Maximum total uses** blank for an unlimited number of orders.
@@ -286,6 +288,26 @@ The basket drawer and basket page suggest up to three options when adding
 one item would complete an offer. The button shows the change in merchandise
 subtotal, including any other savings replaced by the offer. Customers can
 also add qualifying and reward items directly from the shop in either order.
+
+### Try free UK delivery
+
+Choose **Free UK delivery**, set **Minimum spend (£)** to 28 and enable the
+offer. Leave the code blank for automatic delivery or enter a code such as
+`POSTAGE`. Use **Preview basket** to check how much more a customer needs
+to spend. The basket and preview describe UK eligibility before the customer
+selects a destination.
+
+With no other offers active, add two £14 risographs. Enter the code if you
+set one. Select **United Kingdom**. At exactly £28, the £4.50 standard charge
+disappears. Tracked delivery adds just £4, bringing the total to £32.
+Switch to France to see the normal £9 standard rate. Remove a print to fall
+below the threshold.
+
+The minimum uses the price of the goods after item discounts, excluding
+postage and tracking. Automatic free delivery can combine with an item code.
+Only one offer can use the entered code. When a code competes with free
+delivery, checkout compares the totals including postage. A limited delivery
+offer uses one reservation only when it saves money.
 
 ### Limit the number of orders
 

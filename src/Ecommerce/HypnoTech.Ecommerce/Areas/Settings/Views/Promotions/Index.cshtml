@@ -38,11 +38,14 @@
         };
         var discount = promotion.DiscountType == DiscountType.Percentage
             ? $"{promotion.DiscountAmount:0.##}%" : promotion.DiscountAmount.ToString("C", CultureInfo.GetCultureInfo("en-GB"));
+        var description = promotion.Type == PromotionType.FreeDelivery
+            ? $"Free UK delivery from {promotion.MinimumSpend.ToString("C", CultureInfo.GetCultureInfo("en-GB"))}"
+            : $"{type} · {discount} off";
         <details class="mb-3 border rounded" open="@editing">
             <summary class="p-3 bg-light pointer text-break">
                 <strong class="ml-1">@promotion.Name</strong>
                 <span class="badge @(status == "Enabled" ? "badge-success" : "badge-secondary") ml-2">@status</span>
-                <span class="d-block ml-3 text-muted">@type · @discount off · @(promotion.Code ?? "Automatic")</span>
+                <span class="d-block ml-3 text-muted">@description · @(promotion.Code ?? "Automatic")</span>
                 @if (promotion.MaximumTotalUses.HasValue)
                 {
                     <span class="d-block ml-3">@promotion.RedeemedUses redeemed · @promotion.ReservedUses reserved · @promotion.RemainingUses remaining</span>

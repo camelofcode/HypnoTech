@@ -174,8 +174,8 @@ The default is false. With the option enabled, register the promotion
 repository and apply the relational migrations before serving requests.
 `AddEcommerce` registers [IPromotionService](../src/Ecommerce/HypnoTech.Ecommerce.Frontend/Services/Interfaces/IPromotionService.cs).
 Use `GetProductPricesAsync` for the price of a single copy of each option.
-The shared basket and checkout services use active `Sale`, `MoneyOff` and
-`BuyXGetY` offers. Check existing offers with a total use limit before upgrading.
+The shared basket and checkout services use active `Sale`, `MoneyOff`,
+`BuyXGetY` and `FreeDelivery` offers. Check existing offers with a total use limit before upgrading.
 Enabled offers with remaining uses now participate in pricing.
 The [example code field](../examples/HypnoTech.Demo.Website/Views/Shared/_DiscountCode.cshtml)
 uses the existing cart and checkout view models. They keep one submitted code
@@ -214,6 +214,25 @@ promotions are disabled. For MongoDB, upgrade both hosts together. Older
 readers may reject the new fields. Back up discounted orders before reverting
 the SQL columns or removing `unitDiscount`, `promotionId`, `promotionName` and
 `promotionCode` from MongoDB order items.
+
+### Free UK delivery
+
+[`FreeDelivery`](../examples/README.md#try-free-uk-delivery) uses the existing
+`MinimumSpend` and checks the discounted merchandise subtotal. It applies to
+countries in the `UK` postage region. The basket reports eligibility in
+`DeliveryMessage` or `PromotionCodeMessage`. Checkout returns the net standard
+`Postage` and retains the tracked surcharge. Order postage includes any
+tracking paid. `DeliveryDiscount` records the amount saved, promotion ID,
+name and optional code separately from item discounts.
+
+- Apply the `DeliveryDiscount` migration for PostgreSQL or SQL Server before
+  upgrading either host, even if promotions are disabled. It adds four nullable
+  `DeliveryDiscount_*` columns to `orders`.
+- MongoDB omits `deliveryDiscount` on orders without a delivery saving.
+  Existing documents need no backfill. Upgrade both hosts together.
+- Before reverting, back up the delivery savings and offers. Remove
+  `FreeDelivery` promotions and revert the migration or remove the
+  `deliveryDiscount` subdocument from MongoDB orders.
 
 ### Total use limits
 

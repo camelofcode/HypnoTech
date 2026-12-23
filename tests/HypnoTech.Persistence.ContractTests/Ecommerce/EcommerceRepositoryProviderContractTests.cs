@@ -399,6 +399,51 @@ public abstract class EcommerceRepositoryProviderContractTests
         });
     }
 
+    [Fact]
+    public async Task Free_delivery_saves_the_threshold_and_preserves_the_saving_after_removal()
+    {
+        await ForEachContextAsync(async context =>
+        {
+            var token = TestContext.Current.CancellationToken;
+            var offer = new Promotion
+            {
+                Name = "Postage offer",
+                Code = "FREE",
+                Type = PromotionType.FreeDelivery,
+                Enabled = true,
+                MinimumSpend = -1m,
+                MaximumTotalUses = 1
+            };
+            var promotions = context.PromotionRepository;
+            Assert.NotNull(await promotions.SavePromotionAsync(offer, token));
+            offer.MinimumSpend = 20.50m;
+            Assert.Null(await promotions.SavePromotionAsync(offer, token));
+            var stored = Assert.Single(await promotions.GetPromotionsAsync(token));
+            Assert.Equal(PromotionType.FreeDelivery, stored.Type);
+            Assert.Equal(20.50m, stored.MinimumSpend);
+            Assert.Null(stored.MaximumUsesPerOrder);
+            Assert.Empty(stored.QualifyingProducts);
+
+            await context.SeedCountriesAsync(
+                [new Country { Code = "GB", DisplayText = "United Kingdom", Region = "UK" }], token);
+            var order = CreateOrder("PAY-DELIVERY");
+            order.DeliveryDiscount = new DeliveryDiscount
+            {
+                PromotionId = stored.Id,
+                PromotionCode = stored.Code,
+                PromotionName = stored.Name,
+                Amount = 4.50m
+            };
+            await context.OrderRepository.SaveOrderAsync(order, token);
+            await promotions.RemovePromotionAsync(offer.Id, token);
+            var saved = await context.OrderRepository.GetOrderAsync(order.PaymentId, token);
+            Assert.Equal("FREE", saved.PromotionCode);
+            Assert.Equal(4.50m, saved.DeliveryDiscount.Amount);
+            Assert.Equal(offer.Id, saved.DeliveryDiscount.PromotionId);
+            Assert.Equal(offer.Name, saved.DeliveryDiscount.PromotionName);
+        });
+    }
+
     private static Promotion LimitedOffer(string name) => new()
     {
         Name = name,

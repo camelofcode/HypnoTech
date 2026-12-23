@@ -105,6 +105,7 @@ function PromotionCodeViewModel() {
     self.entry = ko.observable("");
     self.submitted = ko.observable("");
     self.message = ko.observable("");
+    self.deliveryMessage = ko.observable("");
     self.applied = ko.observable(false);
 
     self.apply = function () {
@@ -136,6 +137,7 @@ function PromotionCodeViewModel() {
 
     self.update = function (quote) {
         self.message(quote && quote.promotionCodeMessage || "");
+        self.deliveryMessage(quote && quote.deliveryMessage || "");
         self.applied(!!(quote && quote.appliedPromotionCode));
     };
 }

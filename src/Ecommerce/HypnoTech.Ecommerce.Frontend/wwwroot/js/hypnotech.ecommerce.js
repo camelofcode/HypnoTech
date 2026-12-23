@@ -1555,6 +1555,7 @@ function PromotionCodeViewModel() {
     self.entry = ko.observable("");
     self.submitted = ko.observable("");
     self.message = ko.observable("");
+    self.deliveryMessage = ko.observable("");
     self.applied = ko.observable(false);
 
     self.apply = function () {
@@ -1586,6 +1587,7 @@ function PromotionCodeViewModel() {
 
     self.update = function (quote) {
         self.message(quote && quote.promotionCodeMessage || "");
+        self.deliveryMessage(quote && quote.deliveryMessage || "");
         self.applied(!!(quote && quote.appliedPromotionCode));
     };
 }
@@ -1736,7 +1738,8 @@ function CheckoutViewModel(countries) {
         self.postage(quote ? quote.postage : 0);
         self.total(quote ? quote.total : 0);
         if (quote) {
-            options.push(new DeliveryOptionsViewModel("Standard delivery (" + self.formattedPostage() + ")", false));
+            var standard = quote.deliveryDiscount ? "Free standard delivery" : "Standard delivery (" + self.formattedPostage() + ")";
+            options.push(new DeliveryOptionsViewModel(standard, false));
             if (surcharge != null) {
                 var tracked = utilities.formatCurrency(quote.postage + surcharge);
                 options.push(new DeliveryOptionsViewModel("Tracked delivery (" + tracked + ")", true));

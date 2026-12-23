@@ -35,6 +35,10 @@ else
             </div>
         </div>
     }
+    @if (basket.DeliveryMessage != null)
+    {
+        <p class="my-2">@basket.DeliveryMessage</p>
+    }
     @if (basket.PromotionCodeMessage != null)
     {
         <p class="my-2">@basket.PromotionCodeMessage</p>
