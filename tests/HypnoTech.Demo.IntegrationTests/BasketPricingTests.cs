@@ -24,8 +24,12 @@ public sealed class BasketPricingTests
 
     private static Promotion Discovery() => new()
     {
-        Id = "discovery", Name = "Discover another artist", Enabled = true,
-        Type = PromotionType.BuyXGetY, DiscountType = DiscountType.Percentage, DiscountAmount = 50m,
+        Id = "discovery",
+        Name = "Discover another artist",
+        Enabled = true,
+        Type = PromotionType.BuyXGetY,
+        DiscountType = DiscountType.Percentage,
+        DiscountAmount = 50m,
         QualifyingProducts = [new() { MerchId = "album" }],
         RewardProducts = [new() { MerchId = "ep" }, new() { MerchId = "live" }],
         MaximumUsesPerOrder = 1
@@ -71,7 +75,10 @@ public sealed class BasketPricingTests
     {
         var sale = new Promotion
         {
-            Id = "sale", Enabled = true, Type = PromotionType.Sale, DiscountAmount = 40m,
+            Id = "sale",
+            Enabled = true,
+            Type = PromotionType.Sale,
+            DiscountAmount = 40m,
             QualifyingProducts = [new() { MerchId = "live" }]
         };
         var pricing = new BasketPricing(Basket("album", "ep", "live"), Catalogue());
@@ -91,7 +98,9 @@ public sealed class BasketPricingTests
         pair.Code = "PAIR";
         var sale = new Promotion
         {
-            Id = "sale", Enabled = true, DiscountAmount = 25m,
+            Id = "sale",
+            Enabled = true,
+            DiscountAmount = 25m,
             QualifyingProducts = [new() { MerchId = "album" }]
         };
         var basket = Basket("album");
@@ -126,7 +135,9 @@ public sealed class BasketPricingTests
         var basket = Basket("album");
         var sale = new Promotion
         {
-            Id = "sale", Enabled = true, DiscountAmount = 25m,
+            Id = "sale",
+            Enabled = true,
+            DiscountAmount = 25m,
             QualifyingProducts = [new() { MerchId = "ep" }]
         };
         BasketDetails Quote() => new BasketPricing(basket, catalogue) { RewardChoiceLimit = 3 }
@@ -168,7 +179,9 @@ public sealed class BasketPricingTests
         pair.Code = "PAIR";
         var sale = new Promotion
         {
-            Id = "sale", Enabled = true, DiscountAmount = 10m,
+            Id = "sale",
+            Enabled = true,
+            DiscountAmount = 10m,
             QualifyingProducts = [new() { WholeShop = true }]
         };
         var basket = Basket("album");
@@ -269,7 +282,9 @@ public sealed class BasketPricingTests
         summary.PromotionCode = pair.Code;
         var sale = new Promotion
         {
-            Id = "sale", Enabled = true, DiscountAmount = 10m,
+            Id = "sale",
+            Enabled = true,
+            DiscountAmount = 10m,
             QualifyingProducts = [new() { WholeShop = true }]
         };
         var pricing = new BasketPricing(summary, Catalogue()) { RewardChoiceLimit = 3 };
@@ -295,8 +310,13 @@ public sealed class BasketPricingTests
     {
         var code = new Promotion
         {
-            Id = "mail", Enabled = true, Code = "THANKYOU5", Type = PromotionType.MoneyOff,
-            DiscountType = DiscountType.FixedAmount, DiscountAmount = 5m, MinimumSpend = 25m,
+            Id = "mail",
+            Enabled = true,
+            Code = "THANKYOU5",
+            Type = PromotionType.MoneyOff,
+            DiscountType = DiscountType.FixedAmount,
+            DiscountAmount = 5m,
+            MinimumSpend = 25m,
             QualifyingProducts = [new() { WholeShop = true }]
         };
         var summary = Basket("album", "live");
@@ -327,17 +347,28 @@ public sealed class BasketPricingTests
     {
         var sale = new Promotion
         {
-            Id = "album", Name = "Album sale", Enabled = true, DiscountAmount = 50m,
+            Id = "album",
+            Name = "Album sale",
+            Enabled = true,
+            DiscountAmount = 50m,
             QualifyingProducts = [new() { MerchId = "album" }]
         };
         var code = new Promotion
         {
-            Id = "members", Enabled = true, Code = "MEMBERS", Type = PromotionType.MoneyOff,
-            QualifyingProducts = [new() { MerchId = "live" }], DiscountAmount = 25m, RequiredQuantity = 2
+            Id = "members",
+            Enabled = true,
+            Code = "MEMBERS",
+            Type = PromotionType.MoneyOff,
+            QualifyingProducts = [new() { MerchId = "live" }],
+            DiscountAmount = 25m,
+            RequiredQuantity = 2
         };
         var other = new Promotion
         {
-            Id = "ep", Enabled = true, Code = "members", DiscountAmount = 10m,
+            Id = "ep",
+            Enabled = true,
+            Code = "members",
+            DiscountAmount = 10m,
             QualifyingProducts = [new() { MerchId = "ep" }]
         };
         var basket = Basket("album", "ep");
@@ -371,7 +402,10 @@ public sealed class BasketPricingTests
         catalogue[0].FormatId = "disc";
         var offers = Enumerable.Range(1, 24).Select(i => new Promotion
         {
-            Id = $"offer-{i}", Enabled = true, Type = PromotionType.Sale, DiscountAmount = Math.Min(20, i),
+            Id = $"offer-{i}",
+            Enabled = true,
+            Type = PromotionType.Sale,
+            DiscountAmount = Math.Min(20, i),
             QualifyingProducts = [new() { FormatId = "disc" }]
         }).ToList();
         var pricing = new BasketPricing(Basket(Enumerable.Repeat("album", 100).ToArray()), catalogue);
@@ -416,7 +450,9 @@ public sealed class BasketPricingTests
     {
         var print = new MerchItem
         {
-            Id = "print", Price = "9.99", Name = "Print",
+            Id = "print",
+            Price = "9.99",
+            Name = "Print",
             Options = [new() { Id = "a", Name = "Amber" }, new() { Id = "b", Name = "Blue" }]
         };
         var summary = Basket("print", "print", "print");
@@ -425,8 +461,12 @@ public sealed class BasketPricingTests
         var pricing = new BasketPricing(summary, [print]);
         var sale = new Promotion
         {
-            Enabled = true, Id = "sale", StartsAt = Now, EndsAt = Now.AddDays(1),
-            Type = PromotionType.Sale, DiscountAmount = 50m,
+            Enabled = true,
+            Id = "sale",
+            StartsAt = Now,
+            EndsAt = Now.AddDays(1),
+            Type = PromotionType.Sale,
+            DiscountAmount = 50m,
             QualifyingProducts = [new() { MerchId = "print", OptionId = "a" }]
         };
 

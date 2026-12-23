@@ -120,15 +120,21 @@ public abstract class EcommerceRepositoryProviderContractTests
             var start = new DateTimeOffset(2027, 6, 1, 9, 0, 0, TimeSpan.Zero);
             var sale = new Promotion
             {
-                Name = "Prints sale", Enabled = true, StartsAt = start,
+                Name = "Prints sale",
+                Enabled = true,
+                StartsAt = start,
                 QualifyingProducts = [new() { Category = "Shop", SubCategory = "Prints" }],
                 DiscountAmount = 20
             };
             var code = new Promotion
             {
-                Name = "Members", Enabled = true, Type = PromotionType.MoneyOff, Code = "SAVE5",
+                Name = "Members",
+                Enabled = true,
+                Type = PromotionType.MoneyOff,
+                Code = "SAVE5",
                 QualifyingProducts = [new() { WholeShop = true }],
-                DiscountType = DiscountType.FixedAmount, DiscountAmount = 5m
+                DiscountType = DiscountType.FixedAmount,
+                DiscountAmount = 5m
             };
             Assert.Null(await repository.SavePromotionAsync(sale, token));
             Assert.Null(await repository.SavePromotionAsync(code, token));
@@ -361,8 +367,12 @@ public abstract class EcommerceRepositoryProviderContractTests
                 [new Country { Code = "GB", DisplayText = "United Kingdom", Region = "UK" }], token);
             var promotion = new Promotion
             {
-                Enabled = true, Name = "Subscribers", Code = "THANKS", DiscountAmount = 25m,
-                Type = PromotionType.MoneyOff, QualifyingProducts = [new() { WholeShop = true }]
+                Enabled = true,
+                Name = "Subscribers",
+                Code = "THANKS",
+                DiscountAmount = 25m,
+                Type = PromotionType.MoneyOff,
+                QualifyingProducts = [new() { WholeShop = true }]
             };
             Assert.Null(await context.PromotionRepository.SavePromotionAsync(promotion, token));
             var order = CreateOrder("PAY-OFFER");
@@ -391,7 +401,10 @@ public abstract class EcommerceRepositoryProviderContractTests
 
     private static Promotion LimitedOffer(string name) => new()
     {
-        Name = name, Enabled = true, MaximumTotalUses = 1, DiscountAmount = 20m,
+        Name = name,
+        Enabled = true,
+        MaximumTotalUses = 1,
+        DiscountAmount = 20m,
         QualifyingProducts = [new() { WholeShop = true }]
     };
 

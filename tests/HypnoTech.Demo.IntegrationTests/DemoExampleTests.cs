@@ -252,15 +252,21 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
         var now = DateTimeOffset.UtcNow;
         var sale = new Promotion
         {
-            Name = "Indigo sale", Enabled = true, DiscountAmount = 20m,
-            StartsAt = now.AddDays(-1), EndsAt = now.AddDays(1),
+            Name = "Indigo sale",
+            Enabled = true,
+            DiscountAmount = 20m,
+            StartsAt = now.AddDays(-1),
+            EndsAt = now.AddDays(1),
             QualifyingProducts = [new() { MerchId = print, OptionId = indigo }],
             MaximumUsesPerOrder = 1
         };
         Assert.Null(await promotions.SavePromotionAsync(sale, token));
         var other = new Promotion
         {
-            Name = "Shop sale", Enabled = true, DiscountType = DiscountType.FixedAmount, DiscountAmount = 1m,
+            Name = "Shop sale",
+            Enabled = true,
+            DiscountType = DiscountType.FixedAmount,
+            DiscountAmount = 1m,
             QualifyingProducts = [new() { WholeShop = true }]
         };
         Assert.Null(await promotions.SavePromotionAsync(other, token));
@@ -321,9 +327,14 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
 
         var code = new Promotion
         {
-            Name = "Mailing list", Code = "SAVE10", Type = PromotionType.MoneyOff,
-            DiscountAmount = 10m, DiscountType = DiscountType.FixedAmount,
-            QualifyingProducts = [new() { WholeShop = true }], MinimumSpend = 25m, Enabled = true
+            Name = "Mailing list",
+            Code = "SAVE10",
+            Type = PromotionType.MoneyOff,
+            DiscountAmount = 10m,
+            DiscountType = DiscountType.FixedAmount,
+            QualifyingProducts = [new() { WholeShop = true }],
+            MinimumSpend = 25m,
+            Enabled = true
         };
         Assert.Null(await promotions.SavePromotionAsync(code, token));
         summary.PromotionCode = " save10 ";
@@ -353,8 +364,11 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
 
         var pair = new Promotion
         {
-            Name = "Print and notes", Enabled = true, Type = PromotionType.BuyXGetY,
-            DiscountAmount = 50m, MaximumUsesPerOrder = 1,
+            Name = "Print and notes",
+            Enabled = true,
+            Type = PromotionType.BuyXGetY,
+            DiscountAmount = 50m,
+            MaximumUsesPerOrder = 1,
             QualifyingProducts = [new() { MerchId = print, OptionId = indigo }],
             RewardProducts = [new() { MerchId = "64b700000000000000000002" }]
         };

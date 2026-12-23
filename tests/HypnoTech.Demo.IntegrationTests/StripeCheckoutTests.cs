@@ -41,8 +41,12 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
 
     private static StripeConfig Settings() => new()
     {
-        Enabled = true, Currency = "GBP", AllowedShippingCountries = "GB, FR",
-        WebhookSecret = SigningSecret, SecretKey = "sk_test_local", PublishableKey = "pk_test_local"
+        Enabled = true,
+        Currency = "GBP",
+        AllowedShippingCountries = "GB, FR",
+        WebhookSecret = SigningSecret,
+        SecretKey = "sk_test_local",
+        PublishableKey = "pk_test_local"
     };
 
     [Theory]
@@ -73,8 +77,12 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
                 await context.Request.ReadFormAsync(context.RequestAborted)));
             await context.Response.WriteAsJsonAsync(new
             {
-                id = SessionId, @object = "checkout.session", amount_total = totalPence, currency = "gbp",
-                created = 1780000000, client_secret = "cs_test_checkout_secret_example"
+                id = SessionId,
+                @object = "checkout.session",
+                amount_total = totalPence,
+                currency = "gbp",
+                created = 1780000000,
+                client_secret = "cs_test_checkout_secret_example"
             }, context.RequestAborted);
         });
 
@@ -116,7 +124,8 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             var codes = scope.ServiceProvider.GetRequiredService<IDownloadCodeRepository>();
             var collection = new DownloadCodeCollection
             {
-                Name = "Demo", RedemptionUrl = "https://example.test",
+                Name = "Demo",
+                RedemptionUrl = "https://example.test",
                 Codes = [new() { Code = "SYNTHETIC-1" }, new() { Code = "SYNTHETIC-2" }]
             };
             await codes.AddCodeCollectionAsync(collection, token);
@@ -141,14 +150,19 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             page.LoadHtml(html);
             var form = new Dictionary<string, string>
             {
-                ["summary.countryCode"] = "GB", ["summary.specialDelivery"] = "true",
+                ["summary.countryCode"] = "GB",
+                ["summary.specialDelivery"] = "true",
                 ["summary.items[0].merchId"] = "64b700000000000000000001",
                 ["summary.items[0].optionId"] = "64b710000000000000000002",
                 ["summary.items[1].merchId"] = "64b700000000000000000001",
                 ["summary.items[1].optionId"] = "64b710000000000000000002",
-                ["summary.total"] = "0.01", ["address.name"] = "Test Buyer",
-                ["address.address1"] = "1 Test Street", ["address.town"] = "Test Town",
-                ["address.region"] = "Testshire", ["address.countryCode"] = "GB", ["address.postalCode"] = "EX1 1EX"
+                ["summary.total"] = "0.01",
+                ["address.name"] = "Test Buyer",
+                ["address.address1"] = "1 Test Street",
+                ["address.town"] = "Test Town",
+                ["address.region"] = "Testshire",
+                ["address.countryCode"] = "GB",
+                ["address.postalCode"] = "EX1 1EX"
             };
             Task<HttpResponseMessage> PayAsync() =>
                 client.PostAsync("/Checkout/PayWithStripe", new FormUrlEncodedContent(form), token);
@@ -177,7 +191,9 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
 
             config.Paypal = new PaypalConfig
             {
-                ApiClientId = "example", ApiClientSecret = "test", PaymentCompleteUrl = "https://example.test/complete",
+                ApiClientId = "example",
+                ApiClientSecret = "test",
+                PaymentCompleteUrl = "https://example.test/complete",
                 PaymentCancelledUrl = "https://example.test/cancel"
             };
             await configs.SetConfigAsync(config, token);
@@ -202,9 +218,13 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             var discount = 35.75m - total;
             var sale = new Promotion
             {
-                Name = "Prints sale", Enabled = saleEnabled, DiscountAmount = pair ? 100m : 20m, Code = code,
+                Name = "Prints sale",
+                Enabled = saleEnabled,
+                DiscountAmount = pair ? 100m : 20m,
+                Code = code,
                 MaximumTotalUses = pair ? 1 : code == null ? null : 2,
-                Type = type, QualifyingProducts = [new() { Category = "Shop", SubCategory = "Prints" }],
+                Type = type,
+                QualifyingProducts = [new() { Category = "Shop", SubCategory = "Prints" }],
                 RewardProducts = pair ? [new() { Category = "Shop", SubCategory = "Prints" }] : []
             };
             Assert.Null(await promotions.SavePromotionAsync(sale, token));
@@ -422,13 +442,26 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
     {
         var body = JsonSerializer.Serialize(new
         {
-            id = "evt_example", type, @object = "event", livemode = live, api_version = StripeConfiguration.ApiVersion,
-            data = new { @object = new
+            id = "evt_example",
+            type,
+            @object = "event",
+            livemode = live,
+            api_version = StripeConfiguration.ApiVersion,
+            data = new
             {
-                id, @object = "checkout.session", mode = "payment", livemode = live,
-                payment_status = status, amount_total = amount, currency, payment_intent = "pi_example",
-                customer_details = new { email = "buyer@example.test" }
-            } }
+                @object = new
+                {
+                    id,
+                    @object = "checkout.session",
+                    mode = "payment",
+                    livemode = live,
+                    payment_status = status,
+                    amount_total = amount,
+                    currency,
+                    payment_intent = "pi_example",
+                    customer_details = new { email = "buyer@example.test" }
+                }
+            }
         });
         var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var signature = HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes($"{timestamp}.{body}"));
