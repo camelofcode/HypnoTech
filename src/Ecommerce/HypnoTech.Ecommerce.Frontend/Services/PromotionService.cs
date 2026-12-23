@@ -56,8 +56,7 @@ namespace HypnoTech.Ecommerce.Frontend.Services
 
             var promotions = await repository.GetPromotionsAsync(cancellationToken);
             // Capped offers need redemption reservations before they can be honoured.
-            return promotions.Where(p => (p.Type is PromotionType.Sale or PromotionType.MoneyOff) &&
-                p.MaximumTotalUses == null).ToArray();
+            return promotions.Where(p => p.MaximumTotalUses == null).ToArray();
         }
     }
 }

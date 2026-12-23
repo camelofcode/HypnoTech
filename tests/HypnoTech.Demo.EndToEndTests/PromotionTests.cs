@@ -163,6 +163,107 @@ public sealed class PromotionTests(DemoEndToEndFixture fixture) : DemoPageTest(f
         });
 
     [Fact]
+    public Task Shoppers_can_choose_a_half_price_reward_and_removing_the_print_restores_its_price() =>
+        RunJourneyAsync(nameof(Shoppers_can_choose_a_half_price_reward_and_removing_the_print_restores_its_price), async page =>
+        {
+            await LoginAsync(page);
+            await page.GotoAsync($"{Fixture.AdminUrl}/Settings/Promotions");
+            var add = page.Locator("details").Filter(new() { HasText = "Add Promotion" });
+            await add.Locator("summary").ClickAsync();
+            await add.GetByLabel("Promotion name").FillAsync("Half-price field notes");
+            await add.GetByLabel("Offer type").SelectOptionAsync("BuyXGetY");
+            await add.GetByLabel("Enabled").CheckAsync();
+            await add.GetByLabel("Discount value").FillAsync("50");
+            await add.GetByLabel("Maximum uses per order").FillAsync("1");
+            await add.GetByLabel("Qualifying items").SelectOptionAsync("selected");
+            await add.Locator(".qualifying-products").GetByLabel("Lantern House risograph · Amber").CheckAsync();
+            await add.Locator(".reward-products").GetByLabel("Listening room field notes").CheckAsync();
+            await add.GetByText("Save").ClickAsync();
+            var saved = page.Locator("details").Filter(new() { HasText = "Half-price field notes" });
+            await Expect(saved.Locator("summary")).ToContainTextAsync("Buy 1 get 1");
+
+            var shop = await page.Context.NewPageAsync();
+            await shop.GotoAsync($"{Fixture.WebsiteUrl}/shop/lantern-house-risograph");
+            await shop.GetByLabel("Choose an option").SelectOptionAsync(new SelectOptionValue { Label = "Amber" });
+            await shop.GetByRole(AriaRole.Button, new() { Name = "Add to basket", Exact = true }).ClickAsync();
+            var drawer = shop.GetByTestId("persistent-basket");
+            await Expect(drawer.Locator(".drawer-cart-row")).ToHaveCountAsync(1);
+            await Expect(drawer.Locator(".drawer-cart-summary")).ToContainTextAsync("£14.00");
+            await Expect(drawer.Locator(".basket-reward")).ToContainTextAsync("Listening room field notes");
+            await Expect(drawer.GetByText("Add for £3.25")).ToBeVisibleAsync();
+
+            await shop.GotoAsync($"{Fixture.WebsiteUrl}/Cart");
+            var cart = shop.GetByTestId("cart-page");
+            await shop.SetViewportSizeAsync(390, 844);
+            var pick = cart.Locator(".basket-reward");
+            await Expect(pick).ToContainTextAsync("Half-price field notes");
+            Assert.True(await pick.EvaluateAsync<bool>("el => el.scrollWidth <= el.clientWidth"));
+            await pick.GetByText("Add for £3.25").ClickAsync();
+            await Expect(pick).ToHaveCountAsync(0);
+            await Expect(cart.Locator(".cart-row")).ToHaveCountAsync(2);
+            await Expect(cart.Locator(".total dd")).ToHaveTextAsync("£17.25");
+            await cart.GetByText("Review demo checkout").ClickAsync();
+            var checkout = shop.GetByTestId("checkout-page");
+            var total = checkout.Locator(".total dd");
+            await shop.GetByLabel("Delivery country").SelectOptionAsync("GB");
+            await Expect(total).ToHaveTextAsync("£22.75");
+            var rows = checkout.Locator(".checkout-row");
+            await rows.Filter(new() { HasText = "Listening room" }).GetByLabel("Increase quantity").ClickAsync();
+            await Expect(total).ToHaveTextAsync("£29.75");
+            await Expect(rows).ToHaveCountAsync(3);
+            await rows.Filter(new() { HasText = "Amber" }).GetByText("Remove").ClickAsync();
+            await Expect(total).ToHaveTextAsync("£15.50");
+            await Expect(rows).ToHaveCountAsync(1);
+            await Expect(rows).Not.ToContainTextAsync("Half-price field notes");
+            await saved.Locator("summary").ClickAsync();
+            await DeleteAsync(page, saved);
+        });
+
+    [Fact]
+    public Task A_mix_and_match_code_offers_a_free_second_copy_and_charges_postage_for_both() =>
+        RunJourneyAsync(nameof(A_mix_and_match_code_offers_a_free_second_copy_and_charges_postage_for_both), async page =>
+        {
+            await LoginAsync(page);
+            await page.GotoAsync($"{Fixture.AdminUrl}/Settings/Promotions");
+            var add = page.Locator("details").Filter(new() { HasText = "Add Promotion" });
+            await add.Locator("summary").ClickAsync();
+            await add.GetByLabel("Promotion name").FillAsync("Print pair");
+            await add.GetByLabel("Offer type").SelectOptionAsync("BuyXGetY");
+            await add.GetByLabel("Enabled").CheckAsync();
+            await add.GetByLabel("Promotion code").FillAsync("PAIR");
+            await add.GetByLabel("Discount value").FillAsync("100");
+            await add.GetByLabel("Qualifying items").SelectOptionAsync("selected");
+            await add.Locator(".qualifying-products").GetByLabel("Shop · Prints").CheckAsync();
+            await add.Locator(".reward-products").GetByLabel("Shop · Prints").CheckAsync();
+            await add.GetByText("Save").ClickAsync();
+            var saved = page.Locator("details").Filter(new() { HasText = "Print pair" });
+            await Expect(saved.Locator("summary")).ToContainTextAsync("PAIR");
+
+            var shop = await page.Context.NewPageAsync();
+            await shop.GotoAsync($"{Fixture.WebsiteUrl}/shop/lantern-house-risograph");
+            await shop.GetByRole(AriaRole.Button, new() { Name = "Add to basket", Exact = true }).ClickAsync();
+            var drawer = shop.GetByTestId("persistent-basket");
+            await Expect(drawer.Locator(".drawer-cart-summary")).ToContainTextAsync("£14.00");
+            await Expect(drawer.Locator(".basket-reward")).ToHaveCountAsync(0);
+            await drawer.GetByLabel("Discount code").FillAsync("pair");
+            await drawer.GetByText("Apply", new() { Exact = true }).ClickAsync();
+            await Expect(drawer).ToContainTextAsync("1 more reward item");
+            var amber = drawer.Locator(".basket-reward").Filter(new() { HasText = "Amber" });
+            await amber.GetByText("Add free").ClickAsync();
+            await Expect(drawer).ToContainTextAsync("Code applied");
+            await Expect(drawer.Locator(".drawer-cart-row")).ToHaveCountAsync(2);
+            await Expect(drawer.Locator(".drawer-cart-items")).ToContainTextAsync("£0.00");
+            await drawer.GetByText("Review demo checkout").ClickAsync();
+            await shop.GetByLabel("Delivery country").SelectOptionAsync("GB");
+            var total = shop.GetByTestId("checkout-page").Locator(".total dd");
+            await Expect(total).ToHaveTextAsync("£18.50");
+            await shop.GetByTestId("checkout-page").GetByText("Remove code").ClickAsync();
+            await Expect(total).ToHaveTextAsync("£32.50");
+            await saved.Locator("summary").ClickAsync();
+            await DeleteAsync(page, saved);
+        });
+
+    [Fact]
     public Task A_code_follows_the_basket_and_rechecks_eligibility_after_quantity_changes() =>
         RunJourneyAsync(nameof(A_code_follows_the_basket_and_rechecks_eligibility_after_quantity_changes), async page =>
         {

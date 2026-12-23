@@ -85,6 +85,111 @@ public sealed class BasketPricingTests
     }
 
     [Fact]
+    public void Reward_choices_quote_the_actual_increase_without_adding_items_or_exposing_other_codes()
+    {
+        var pair = Discovery();
+        pair.Code = "PAIR";
+        var sale = new Promotion
+        {
+            Id = "sale", Enabled = true, DiscountAmount = 25m,
+            QualifyingProducts = [new() { MerchId = "album" }]
+        };
+        var basket = Basket("album");
+        BasketDetails Quote() => new BasketPricing(basket, Catalogue()) { RewardChoiceLimit = 3 }
+            .Calculate([pair, sale], Now);
+        Assert.Empty(Quote().RewardChoices);
+        basket.PromotionCode = "pair";
+        var result = Quote();
+        Assert.Equal(9m, result.SubTotal);
+        Assert.Single(result.Items);
+        Assert.Equal(2, result.RewardChoices.Count);
+        var pick = Assert.Single(result.RewardChoices, c => c.Summary.MerchId == "live");
+        Assert.Equal("Live", pick.DisplayName);
+        Assert.Equal(5m, pick.UnitPrice);
+        // The album loses its £3 sale discount when it qualifies for this better offer.
+        Assert.Equal(8m, pick.SubTotalChange);
+        basket.Items.Add(pick.Summary);
+        Assert.Equal(result.SubTotal + pick.SubTotalChange, Quote().SubTotal);
+        Assert.Empty(Quote().RewardChoices);
+        basket.Items.RemoveAt(0);
+        Assert.Empty(Quote().RewardChoices);
+    }
+
+    [Fact]
+    public void Reward_choices_include_only_qualifying_variants_when_the_offer_beats_other_prices()
+    {
+        var catalogue = Catalogue();
+        catalogue[1].Options = [new() { Id = "a", Name = "Amber" }, new() { Id = "b", Name = "Blue" }];
+        var pair = Discovery();
+        pair.RewardProducts = [new() { MerchId = "ep", OptionId = "b" }];
+        pair.RequiredQuantity = 2;
+        var basket = Basket("album");
+        var sale = new Promotion
+        {
+            Id = "sale", Enabled = true, DiscountAmount = 25m,
+            QualifyingProducts = [new() { MerchId = "ep" }]
+        };
+        BasketDetails Quote() => new BasketPricing(basket, catalogue) { RewardChoiceLimit = 3 }
+            .Calculate([pair, sale], Now);
+        Assert.Empty(Quote().RewardChoices);
+        basket.Items.Add(new() { MerchId = "album" });
+        var choice = Assert.Single(Quote().RewardChoices);
+        Assert.Equal("b", choice.Summary.OptionId);
+        Assert.Equal("EP (Blue)", choice.DisplayName);
+        Assert.Equal(4m, choice.SubTotalChange);
+        sale.DiscountAmount = 60m;
+        Assert.Empty(Quote().RewardChoices);
+        sale.Enabled = false;
+        pair.EndsAt = Now;
+        Assert.Empty(Quote().RewardChoices);
+    }
+
+    [Fact]
+    public void Mix_and_match_choices_include_equal_price_variants_regardless_of_which_copy_is_discounted()
+    {
+        var catalogue = Catalogue();
+        catalogue[0].Options = [new() { Id = "a", Name = "Amber" }, new() { Id = "b", Name = "Blue" }];
+        var pair = Discovery();
+        pair.DiscountAmount = 100m;
+        pair.QualifyingProducts = pair.RewardProducts = [new() { MerchId = "album" }];
+        var basket = Basket("album");
+        basket.Items[0].OptionId = "b";
+
+        var result = new BasketPricing(basket, catalogue) { RewardChoiceLimit = 3 }.Calculate([pair], Now);
+
+        Assert.Equal(2, result.RewardChoices.Count);
+        Assert.All(result.RewardChoices, pick => Assert.Equal(0m, pick.SubTotalChange));
+    }
+
+    [Fact]
+    public void A_pair_code_explains_which_side_is_missing_even_when_an_unrelated_sale_applies()
+    {
+        var pair = Discovery();
+        pair.Code = "PAIR";
+        var sale = new Promotion
+        {
+            Id = "sale", Enabled = true, DiscountAmount = 10m,
+            QualifyingProducts = [new() { WholeShop = true }]
+        };
+        var basket = Basket("album");
+        basket.PromotionCode = "pair";
+        BasketDetails Quote() => new BasketPricing(basket, Catalogue()).Calculate([pair, sale], Now);
+
+        Assert.Contains("1 more reward item", Quote().PromotionCodeMessage);
+        basket.Items.Add(new() { MerchId = "live" });
+        Assert.Equal("PAIR", Quote().AppliedPromotionCode);
+        Assert.Equal(5m, Quote().Discount);
+        basket.Items.RemoveAt(0);
+        Assert.Contains("1 more qualifying item", Quote().PromotionCodeMessage);
+
+        // A single copy in both selections cannot serve as its own reward.
+        pair.QualifyingProducts = pair.RewardProducts;
+        Assert.Contains("1 more reward item", Quote().PromotionCodeMessage);
+        pair.RewardQuantity = 2;
+        Assert.Contains("2 more reward items", Quote().PromotionCodeMessage);
+    }
+
+    [Fact]
     public void One_qualifying_copy_cannot_unlock_two_competing_promotions()
     {
         var second = Discovery();

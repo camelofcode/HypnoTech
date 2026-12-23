@@ -46,11 +46,12 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
     };
 
     [Theory]
-    [InlineData(false, 1400, 3575, null)]
-    [InlineData(true, 1120, 3015, null)]
-    [InlineData(true, 1120, 3015, "PRINT20")]
+    [InlineData(false, 1400, 3575, null, PromotionType.Sale)]
+    [InlineData(true, 1120, 3015, null, PromotionType.Sale)]
+    [InlineData(true, 1120, 3015, "PRINT20", PromotionType.MoneyOff)]
+    [InlineData(true, 1400, 2175, "PAIR", PromotionType.BuyXGetY)]
     public async Task Sandbox_checkout_saves_priced_order_and_fulfils_only_after_a_signed_paid_event(
-        bool saleEnabled, int unitPence, int totalPence, string code)
+        bool saleEnabled, int unitPence, int totalPence, string code, PromotionType type)
     {
         var token = TestContext.Current.CancellationToken;
         var root = Directory.CreateTempSubdirectory("lantern-checkout-").FullName;
@@ -189,11 +190,14 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             profile.UnitedKingdom.TrackingSurcharge = 3.25m;
             await profiles.UpdateProfileAsync(profile, token);
             var promotions = scope.ServiceProvider.GetRequiredService<IPromotionRepository>();
+            var pair = type == PromotionType.BuyXGetY;
+            var total = totalPence / 100m;
+            var discount = 35.75m - total;
             var sale = new Promotion
             {
-                Name = "Prints sale", Enabled = saleEnabled, DiscountAmount = 20m, Code = code,
-                Type = code == null ? PromotionType.Sale : PromotionType.MoneyOff,
-                QualifyingProducts = [new() { Category = "Shop", SubCategory = "Prints" }]
+                Name = "Prints sale", Enabled = saleEnabled, DiscountAmount = pair ? 100m : 20m, Code = code,
+                Type = type, QualifyingProducts = [new() { Category = "Shop", SubCategory = "Prints" }],
+                RewardProducts = pair ? [new() { Category = "Shop", SubCategory = "Prints" }] : []
             };
             Assert.Null(await promotions.SavePromotionAsync(sale, token));
             if (saleEnabled)
@@ -201,7 +205,7 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
                 if (code != null)
                 {
                     Assert.DoesNotContain(code, await client.GetStringAsync("/Shop", token));
-                    form["summary.promotionCode"] = " print20 ";
+                    form["summary.promotionCode"] = $" {code.ToLowerInvariant()} ";
                 }
                 form["summary.expectedTotal"] = "35.75";
                 foreach (var path in new[] { "/Checkout/Pay", "/Checkout/PayWithStripe" })
@@ -211,17 +215,26 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
                 }
                 Assert.Empty(requests);
                 Assert.Empty(paypal.RequestPaths);
-                form["summary.expectedTotal"] = "30.15";
+                form["summary.expectedTotal"] = total.ToString("F2");
                 var payment = await client.PostAsync("/Checkout/Pay", new FormUrlEncodedContent(form), token);
                 Assert.Contains("SUCCESS", await payment.Content.ReadAsStringAsync(token));
-                Assert.Contains("\"price\":\"11.20\"", paypal.CreateRequestBody);
-                Assert.Contains("\"total\":\"30.15\"", paypal.CreateRequestBody);
+                Assert.Contains($"\"price\":\"{unitPence / 100m:F2}\"", paypal.CreateRequestBody);
+                Assert.Contains($"\"total\":\"{total:F2}\"", paypal.CreateRequestBody);
+                if (pair)
+                {
+                    Assert.Contains("\"price\":\"0.00\"", paypal.CreateRequestBody);
+                }
                 var paypalOrder = await orders.GetOrderAsync("PAY-SYNTHETIC", token);
-                Assert.Equal(30.15m, paypalOrder.Total);
-                Assert.Equal(5.60m, paypalOrder.Discount);
+                Assert.Equal(total, paypalOrder.Total);
+                Assert.Equal(discount, paypalOrder.Discount);
                 Assert.Equal(code, paypalOrder.PromotionCode);
-                Assert.Equal(sale.Id, Assert.Single(paypalOrder.Items).PromotionId);
-                Assert.Equal(11.20m, Assert.Single(paypalOrder.Items).RowPrice);
+                Assert.Equal(pair ? 2 : 1, paypalOrder.Items.Count);
+                Assert.All(paypalOrder.Items, item => Assert.Equal(sale.Id, item.PromotionId));
+                Assert.Contains(paypalOrder.Items, item => item.RowPrice == unitPence / 100m);
+                if (pair)
+                {
+                    Assert.Contains(paypalOrder.Items, item => item.RowPrice == 0m);
+                }
             }
             using var response = await PayAsync();
             var body = await response.Content.ReadAsStringAsync(token);
@@ -238,10 +251,21 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             Assert.Equal("Test Buyer", request.Form["payment_intent_data[shipping][name]"]);
             Assert.Equal("EX1 1EX", request.Form["payment_intent_data[shipping][address][postal_code]"]);
             Assert.DoesNotContain(request.Form.Keys, key => key.StartsWith("shipping_address_collection"));
-            Assert.Equal(unitPence.ToString(), request.Form["line_items[0][price_data][unit_amount]"]);
-            Assert.Equal("2", request.Form["line_items[0][quantity]"]);
-            Assert.Equal("Tracked delivery", request.Form["line_items[1][price_data][product_data][name]"]);
-            Assert.Equal("775", request.Form["line_items[1][price_data][unit_amount]"]);
+            var unitAmount = request.Form["line_items[0][price_data][unit_amount]"].ToString();
+            Assert.Equal(pair ? "1" : "2", request.Form["line_items[0][quantity]"]);
+            if (pair)
+            {
+                var otherAmount = request.Form["line_items[1][price_data][unit_amount]"].ToString();
+                Assert.Equivalent(new[] { "0", "1400" }, new[] { unitAmount, otherAmount });
+                Assert.Equal("1", request.Form["line_items[1][quantity]"]);
+            }
+            else
+            {
+                Assert.Equal(unitPence.ToString(), unitAmount);
+            }
+            var shipping = pair ? 2 : 1;
+            Assert.Equal("Tracked delivery", request.Form[$"line_items[{shipping}][price_data][product_data][name]"]);
+            Assert.Equal("775", request.Form[$"line_items[{shipping}][price_data][unit_amount]"]);
             var created = await orders.GetOrderAsync(SessionId, token);
             Assert.Equal("CREATED", created.Status);
             Assert.Equal("United Kingdom", created.Address.Country);
@@ -249,15 +273,23 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             Assert.True(created.Tracked);
             Assert.Equal(3.25m, created.SpecialDeliveryCost);
             Assert.Equal(7.75m, created.Postage);
-            Assert.Equal(totalPence / 100m, created.Total);
+            Assert.Equal(total, created.Total);
             Assert.Equal(code, created.PromotionCode);
-            Assert.Equal(saleEnabled ? 5.60m : 0m, created.Discount);
-            Assert.Equal(14m, Assert.Single(created.Items).OriginalUnitPrice);
-            Assert.Equal(unitPence / 100m, Assert.Single(created.Items).RowPrice);
+            Assert.Equal(discount, created.Discount);
+            Assert.Equal(pair ? 2 : 1, created.Items.Count);
+            Assert.All(created.Items, item =>
+            {
+                Assert.Equal(14m, item.OriginalUnitPrice);
+                Assert.Equal("Lantern House risograph (Indigo)", item.Item);
+            });
+            Assert.Contains(created.Items, item => item.RowPrice == unitPence / 100m);
+            if (pair)
+            {
+                Assert.Equal(14m, Assert.Single(created.Items, item => item.RowPrice == 0m).UnitDiscount);
+            }
             await promotions.RemovePromotionAsync(sale.Id, token);
             profile.UnitedKingdom.TrackingSurcharge = 9m;
             await profiles.UpdateProfileAsync(profile, token);
-            Assert.Equal("Lantern House risograph (Indigo)", Assert.Single(created.Items).Item);
             const string returnUrl = "/Checkout/StripeReturn?session_id=" + SessionId;
             Assert.Contains("Waiting for payment", await client.GetStringAsync(returnUrl, token));
 
@@ -285,10 +317,10 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             {
                 var content = WebUtility.HtmlDecode(await File.ReadAllTextAsync(file, token));
                 Assert.Contains("Delivery £7.75 (tracked)", content);
-                Assert.Contains(saleEnabled ? "Total £30.15" : "Total £35.75", content);
+                Assert.Contains($"Total £{total:F2}", content);
                 if (saleEnabled)
                 {
-                    Assert.Contains("Discount £5.60", content);
+                    Assert.Contains($"Discount £{discount:F2}", content);
                     Assert.Contains("Prints sale", content);
                 }
                 if (code != null)

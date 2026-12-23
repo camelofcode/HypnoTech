@@ -25,6 +25,7 @@
                 </div>
             </div>
         </div>
+        @await Html.PartialAsync("_BasketRewards")
         <button class="text-button" type="button" data-bind="click: clearCart, visible: items().length > 0">Clear basket</button>
     </div>
     <aside class="order-summary">

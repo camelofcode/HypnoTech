@@ -1,0 +1,10 @@
+<div data-bind="visible: rewardChoices().length, foreach: rewardChoices" style="display:none" aria-live="polite">
+    <div class="basket-reward">
+        <div>
+            <small class="sale-saving" data-bind="text: promotionName"></small>
+            <strong data-bind="text: displayName"></strong>
+            <small data-bind="visible: repricesBasket">Includes changes to other item prices.</small>
+        </div>
+        <button type="button" class="button button-primary" data-bind="text: addLabel, click: add"></button>
+    </div>
+</div>

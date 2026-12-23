@@ -71,6 +71,10 @@ namespace HypnoTech.Ecommerce.Models.Basket
             lines.Where(line => offer.QualifyingProducts.Any(
                 selection => selection.Matches(line.Product, line.Summary.OptionId))).ToHashSet();
 
+        internal static HashSet<BasketItemDetails> RewardLines(List<BasketItemDetails> lines, Promotion offer) =>
+            lines.Where(line => offer.RewardProducts.Any(
+                selection => selection.Matches(line.Product, line.Summary.OptionId))).ToHashSet();
+
         private static Dictionary<BasketItemDetails, List<Choice>> MatchOffers(
             List<BasketItemDetails> lines, Promotion[] offers)
         {
@@ -85,8 +89,7 @@ namespace HypnoTech.Ecommerce.Models.Basket
                     continue;
                 }
 
-                var rewards = lines.Where(line => offer.Type == PromotionType.BuyXGetY &&
-                    offer.RewardProducts.Any(selection => selection.Matches(line.Product, line.Summary.OptionId))).ToHashSet();
+                var rewards = offer.Type == PromotionType.BuyXGetY ? RewardLines(lines, offer) : [];
                 if (offer.Type == PromotionType.BuyXGetY && rewards.Sum(line => line.Quantity) < offer.RewardQuantity)
                 {
                     continue;

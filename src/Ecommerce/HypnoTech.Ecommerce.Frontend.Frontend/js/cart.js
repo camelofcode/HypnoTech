@@ -140,10 +140,26 @@ function PromotionCodeViewModel() {
     };
 }
 
+function BasketRewardViewModel(reward) {
+    this.displayName = reward.displayName;
+    this.promotionName = reward.promotionName;
+    if (reward.subTotalChange < 0) {
+        this.addLabel = "Add and save " + utilities.formatCurrency(-reward.subTotalChange);
+    } else {
+        this.addLabel = reward.subTotalChange === 0
+            ? "Add free" : "Add for " + utilities.formatCurrency(reward.subTotalChange);
+    }
+    this.repricesBasket = reward.subTotalChange !== reward.unitPrice;
+    this.add = function () {
+        events.trigger("cart:addItem", reward.summary);
+    };
+}
+
 function CartViewModel() {
     var self = this;
 
     self.items = ko.observableArray([]);
+    self.rewardChoices = ko.observableArray([]);
     self.promotion = new PromotionCodeViewModel();
     self.subTotal = ko.observable(0);
     self.discount = ko.observable(0);
@@ -173,9 +189,13 @@ function CartViewModel() {
                 self.subTotal(data.subTotal);
                 self.discount(data.discount || 0);
                 self.promotion.update(data);
+                self.rewardChoices((data.rewardChoices || []).map(function (reward) {
+                    return new BasketRewardViewModel(reward);
+                }));
             });
         } else {
             self.items([]);
+            self.rewardChoices([]);
         }
     }
 

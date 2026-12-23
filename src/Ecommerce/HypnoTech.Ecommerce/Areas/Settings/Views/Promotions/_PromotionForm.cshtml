@@ -81,6 +81,9 @@
             <input class="form-control" id="@prefix-rewards" type="number" min="1" name="RewardQuantity" value="@offer.RewardQuantity" required />
         </div>
         @await Html.PartialAsync("_Products", rewards)
+        <p class="form-text text-muted">The customer adds the reward to their basket. Each copy can only count once.
+            For buy one get one free, choose the same items for both groups and set a 100% discount.
+            The cheaper item is free.</p>
     </fieldset>
 
     <fieldset class="border-top pt-3">

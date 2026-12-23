@@ -70,6 +70,7 @@
                     </div>
                 </div>
             </div>
+            @await Html.PartialAsync("_BasketRewards")
             @await Html.PartialAsync("_DiscountCode")
             <div class="drawer-cart-summary">
                 <div>Subtotal<small class="sale-saving" data-bind="visible: discount">You save <span data-bind="text: formattedDiscount"></span></small></div>

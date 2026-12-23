@@ -209,11 +209,10 @@ scheduled period. New offers start disabled.
   as the qualifying item and Listening room field notes as the reward. Set
   the discount to 50% and the maximum uses per order to one.
 
-Lantern House enables **Sale** and **Money off** with
+Lantern House enables **Sale**, **Money off** and **Buy X get Y** with
 `Ecommerce:PromotionsEnabled` in Website. Tick **Enabled** and leave maximum
 total uses blank. The start time is inclusive and the end time is exclusive.
-Buy X get Y and offers with a total use limit can be configured but do not
-apply at checkout yet.
+Offers with a total use limit can be configured but remain inactive.
 
 To try a variant sale, choose **Lantern House risograph · Indigo** under
 **Qualifying items**, set a 20% discount and limit the sale to one use per order.
@@ -245,6 +244,27 @@ match or beat the code, the shopper sees why the code was skipped.
 A **Money off** fixed discount applies once and cannot exceed the qualifying
 subtotal. A percentage applies to each eligible copy. The saved order and
 both confirmation emails show the applied savings even if the offer changes.
+
+### Try a Buy X get Y offer
+
+Enable the discovery offer above and add an Amber print (£14). The basket
+offers **Listening room field notes** for £3.25. Choose **Add for £3.25** or
+continue with the print alone. The pair costs £17.25 before delivery or
+£22.75 with standard UK delivery. A second copy of the notes costs £6.50
+because the offer is limited to one use. Remove the print and both copies
+return to full price.
+
+For buy one get one free, select **Shop · Prints** in both groups, leave both
+quantities at one and set a 100% discount. Enter `PAIR` to require a code.
+Add one print and apply the code, then choose a second print. Both ship and
+the cheaper one is free. Two £14 prints cost £18.50 with standard UK delivery.
+Leave maximum uses per order blank for two free copies in a basket of four,
+or enter one to cap it at a single free copy.
+
+The basket drawer and basket page suggest up to three options when adding
+one item would complete an offer. The button shows the change in merchandise
+subtotal, including any other savings replaced by the offer. Customers can
+also add qualifying and reward items directly from the shop in either order.
 
 ## Payment settings
 

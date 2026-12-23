@@ -27,7 +27,7 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             CancellationToken cancellationToken = default)
         {
             var merchItems = await _merchRepository.GetMerchFlattenedAsync(cancellationToken);
-            var pricing = new BasketPricing(summary, merchItems);
+            var pricing = new BasketPricing(summary, merchItems) { RewardChoiceLimit = 3 };
             return _promotions == null ? pricing.Calculate() : await _promotions.CalculateAsync(pricing, cancellationToken);
         }
     }
