@@ -207,12 +207,7 @@ public sealed class AdminAuthenticationTests : DemoPageTest
             await pay.ClickAsync();
             Assert.Null(request);
             await Assertions.Expect(page.Locator(".validationMessage").First).ToBeVisibleAsync();
-            await page.GetByLabel("Full name").FillAsync("Synthetic Buyer");
-            await page.GetByLabel("Address line 1").FillAsync("1 Example Street");
-            await page.GetByLabel("Town or city").FillAsync("Exampleton");
-            await page.GetByLabel("County or region").FillAsync("Example Region");
-            await page.GetByLabel("Postcode or ZIP").FillAsync("EX1 1EX");
-            await page.GetByLabel("Delivery country").SelectOptionAsync("GB");
+            await EnterDeliveryAddressAsync(page, "Synthetic Buyer");
             await page.GetByLabel("Delivery method").SelectOptionAsync(new SelectOptionValue { Index = 1 });
             await Assertions.Expect(page.Locator(".order-summary")).ToContainTextAsync("£21.50");
             await pay.ClickAsync();
@@ -232,11 +227,49 @@ public sealed class AdminAuthenticationTests : DemoPageTest
             await pay.ClickAsync();
             await Assertions.Expect(embedded).ToHaveTextAsync("Local payment form");
             Assert.Contains("address[name]=Second Buyer", System.Net.WebUtility.UrlDecode(request));
+
+            request = null;
+            await page.GoBackAsync();
+            await Assertions.Expect(page.GetByLabel("Choose an option")).ToBeVisibleAsync();
+            await page.GoForwardAsync();
+            // Chromium restores the fields silently. Other browsers can return a blank form.
+            if (Fixture.BrowserName != "chromium" && await page.GetByLabel("Full name").InputValueAsync() == "")
+            {
+                await EnterDeliveryAddressAsync(page, "Second Buyer");
+            }
+            await Assertions.Expect(page.GetByLabel("Full name")).ToHaveValueAsync("Second Buyer");
+            await Assertions.Expect(page.GetByLabel("Delivery country")).ToHaveValueAsync("GB");
+            await Assertions.Expect(page.GetByLabel("Delivery method")).ToBeVisibleAsync();
+            await Assertions.Expect(page.Locator(".order-summary")).ToContainTextAsync("£21.50");
+            Assert.Null(request);
+
+            await pay.ClickAsync();
+            await Assertions.Expect(embedded).ToHaveTextAsync("Local payment form");
+            fields = System.Net.WebUtility.UrlDecode(request);
+            Assert.Contains("address[name]=Second Buyer", fields);
+            Assert.Contains("address[address1]=1 Example Street", fields);
+            Assert.Contains("address[address2]=Flat 2", fields);
+            Assert.Contains("address[town]=Exampleton", fields);
+            Assert.Contains("address[region]=Example Region", fields);
+            Assert.Contains("address[postalCode]=EX1 1EX", fields);
+            Assert.Contains("address[countryCode]=GB", fields);
+            Assert.Contains("summary[specialDelivery]=true", fields);
         }
         finally
         {
             await page.CloseAsync();
         }
+    }
+
+    private static async Task EnterDeliveryAddressAsync(IPage page, string name)
+    {
+        await page.GetByLabel("Full name").FillAsync(name);
+        await page.GetByLabel("Address line 1").FillAsync("1 Example Street");
+        await page.GetByLabel("Address line 2").FillAsync("Flat 2");
+        await page.GetByLabel("Town or city").FillAsync("Exampleton");
+        await page.GetByLabel("County or region").FillAsync("Example Region");
+        await page.GetByLabel("Postcode or ZIP").FillAsync("EX1 1EX");
+        await page.GetByLabel("Delivery country").SelectOptionAsync("GB");
     }
 
     private static async Task CheckRevealAsync(IPage page, ILocator row, string expected)

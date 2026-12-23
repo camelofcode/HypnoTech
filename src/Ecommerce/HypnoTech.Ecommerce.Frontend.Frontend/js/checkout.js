@@ -72,8 +72,8 @@ function CheckoutViewModel(countries) {
                 options.push(new DeliveryOptionsViewModel("Tracked delivery (" + tracked + ")", true));
             }
         }
-        self.specialDelivery(!!(quote && quote.tracked));
         self.deliveryOptions(options);
+        self.specialDelivery(!!(quote && quote.tracked));
     }
 
     self.formattedSubtotal = ko.pureComputed(function () {
@@ -90,7 +90,7 @@ function CheckoutViewModel(countries) {
 
     var quoteRequest;
     self.calculating = ko.observable(false);
-    function populateCheckout() {
+    function populateCheckout(tracked) {
         if (quoteRequest) {
             quoteRequest.abort();
         }
@@ -101,7 +101,7 @@ function CheckoutViewModel(countries) {
             self.calculating(true);
             quoteRequest = ajax.post(hasCountry ? "/Checkout/GetDetails" : "/Basket/GetDetails",
                 {
-                    specialDelivery: self.specialDelivery(),
+                    specialDelivery: tracked || self.specialDelivery(),
                     countryCode: self.countryCode(),
                     promotionCode: promotionCode,
                     items: cart
@@ -263,14 +263,25 @@ function CheckoutViewModel(countries) {
         populateCheckout();
     });
 
-    self.countryCode.subscribe(function () {
-        populateCheckout();
+    self.countryCode.subscribe(function (country) {
+        // The delivery selector has no options until the first quote comes back.
+        populateCheckout(country && !self.showPostage() && history.state?.hypnoTechTracked);
     });
 
-    self.specialDelivery.subscribe(function () {
+    self.specialDelivery.subscribe(function (tracked) {
         if (!self.calculating() && self.trackingSurcharge() != null) {
+            history.replaceState({ ...history.state, hypnoTechTracked: tracked }, "");
             populateCheckout();
         }
+    });
+
+    window.addEventListener("pageshow", function () {
+        // History navigation can restore the fields after pageshow without firing change.
+        setTimeout(function () {
+            $("input[data-bind], select[data-bind]").filter(function () {
+                return this.value && ko.dataFor(this) === self;
+            }).trigger("change");
+        }, 0);
     });
 
     $(document).ready(function () {
