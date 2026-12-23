@@ -8,23 +8,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] | @Config.Value.SiteName Admin</title>
 
-    <link rel="stylesheet" href="~/_content/HypnoTech.Cms/css/style.min.css" />
+    <link rel="stylesheet" href="~/_content/HypnoTech.Cms/css/style.min.css" asp-append-version="true" />
     @RenderSection("Styles", required: false)
 </head>
 <body>
 
     @RenderBody()
 
-    <script src="~/_content/HypnoTech.Cms/lib/tinymce/tinymce.min.js"></script>
-    <script src="~/_content/HypnoTech.Cms/lib/tinymce/plugins/paste/plugin.min.js"></script>
-    <script src="~/_content/HypnoTech.Cms/lib/tinymce/plugins/link/plugin.min.js"></script>
-    <script src="~/_content/HypnoTech.Cms/lib/tinymce/themes/silver/theme.min.js"></script>
+    <script src="~/_content/HypnoTech.Cms/lib/tinymce/tinymce.min.js" asp-append-version="true"></script>
+    <script src="~/_content/HypnoTech.Cms/lib/tinymce/plugins/paste/plugin.min.js" asp-append-version="true"></script>
+    <script src="~/_content/HypnoTech.Cms/lib/tinymce/plugins/link/plugin.min.js" asp-append-version="true"></script>
+    <script src="~/_content/HypnoTech.Cms/lib/tinymce/themes/silver/theme.min.js" asp-append-version="true"></script>
 
-    <script src="~/_content/HypnoTech.Cms/js/script.min.js"></script>
+    <script src="~/_content/HypnoTech.Cms/js/script.min.js" asp-append-version="true"></script>
 
 
     @RenderSection("Scripts", required: false)
 
-    <script src="~/_content/HypnoTech.Cms/lib/tinymce/jquery.tinymce.min.js"></script>
+    <script src="~/_content/HypnoTech.Cms/lib/tinymce/jquery.tinymce.min.js" asp-append-version="true"></script>
 </body>
 </html>

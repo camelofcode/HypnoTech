@@ -58,7 +58,7 @@
     {
         <div class="form-group">
             <!-- ko if: selectedItem -->
-            <label>@field.MemberName</label>
+            <label for="@field.Id">@field.DisplayText</label>
             @if (field.InputType == InputType.Text)
             {
                 <input type="text" class="form-control" id="@field.Id" data-bind="textInput: selectedItem().@field.MemberNameJs" />

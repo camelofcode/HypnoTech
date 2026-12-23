@@ -1,3 +1,5 @@
+using System.Buffers.Text;
+using System.Security.Cryptography;
 using System.Threading.Tasks;
 using Microsoft.Playwright;
 using Xunit;
@@ -259,6 +261,20 @@ public sealed class AdminAuthenticationTests : DemoPageTest
             () => row.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync(), IsConfigSave);
     }
 
+    private async Task AssertCmsBundleVersionsAsync(IPage page)
+    {
+        foreach (var path in new[] { "/_content/HypnoTech.Cms/js/script.min.js", "/_content/HypnoTech.Cms/css/style.min.css" })
+        {
+            var script = path.EndsWith(".js");
+            var asset = page.Locator(script ? $"script[src^='{path}']" : $"link[href^='{path}']");
+            var url = await asset.GetAttributeAsync(script ? "src" : "href");
+            var response = await page.Context.APIRequest.GetAsync(Fixture.AdminUrl + path);
+            Assert.True(response.Ok);
+            var hash = Base64Url.EncodeToString(SHA256.HashData(await response.BodyAsync()));
+            Assert.Equal($"{path}?v={hash}", url);
+        }
+    }
+
     [Fact]
     public Task Protected_admin_route_requires_login_and_authenticated_user_can_log_out() =>
         RunJourneyAsync(
@@ -271,12 +287,16 @@ public sealed class AdminAuthenticationTests : DemoPageTest
                 await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Admin Login" }))
                     .ToBeVisibleAsync();
 
+                await AssertCmsBundleVersionsAsync(page);
+
                 await page.GetByLabel("Username").FillAsync("admin");
                 await page.GetByLabel("Password").FillAsync("HypnoTechDemo!2026");
                 await page.GetByRole(AriaRole.Button, new() { Name = "Login", Exact = true }).ClickAsync();
 
                 await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Welcome admin" }))
                     .ToBeVisibleAsync();
+
+                await AssertCmsBundleVersionsAsync(page);
 
                 await page.GotoAsync($"{Fixture.AdminUrl}/Settings/Backup");
                 await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Backup", Exact = true }))

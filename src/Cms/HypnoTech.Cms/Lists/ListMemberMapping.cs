@@ -6,8 +6,11 @@ namespace HypnoTech.Cms.Lists
     public class ListMemberMapping : ValidatableMember
     {
         private readonly string _parentName;
+        private string _displayText;
 
         public string MemberName { get; }
+
+        public string DisplayText => string.IsNullOrEmpty(_displayText) ? MemberName : _displayText;
 
         public string Id => $"{MemberName.ToLowerInvariant()}-input-{_parentName}";
 
@@ -38,6 +41,12 @@ namespace HypnoTech.Cms.Lists
                 MemberType = property.PropertyType;
             }
             InputType = type;
+        }
+
+        public ListMemberMapping WithDisplayText(string text)
+        {
+            _displayText = text;
+            return this;
         }
     }
 }

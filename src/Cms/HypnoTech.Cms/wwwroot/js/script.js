@@ -19601,8 +19601,8 @@ new a.ca;a.bb.prototype.constructor=a.bb;var b=new a.bb;0<b.Hd&&a.gc(b);a.b("jqu
 
     function addValidation(inputId, cssClass, message) {
         removeValidation(inputId);
-        var html = "<div class=\"" + cssClass + " py-2\"><small>" + message + "</small></div>";
-        $("#" + inputId).parents(".form-group").first().append(html);
+        var feedback = $("<div>").addClass(cssClass + " py-2").append($("<small>").text(message));
+        $("#" + inputId).parents(".form-group").first().append(feedback);
     }
 
     function removeValidation(inputId) {

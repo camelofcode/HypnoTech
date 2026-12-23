@@ -57,6 +57,17 @@ historic `Mongo:Server` plus `Mongo:Port` configuration remains the connection-s
 source for compatibility. The repository implementations and MongoDB Serilog sink use
 the same resolution rule.
 
+## CMS forms and browser caching
+
+Nested list fields support [custom labels](cms-models.md#relationships-ordering-and-nested-data)
+in the add and edit dialogs. Existing mappings keep their member names. Field IDs,
+form bindings and stored data are unchanged.
+
+The login and admin layouts append a content hash to each local script and
+stylesheet URL using `asp-append-version`. The `_content/HypnoTech.Cms/` paths
+stay the same. An ordinary visit after an upgrade loads changed files, including
+the script that binds the SMTP controls.
+
 ## SMTP settings
 
 From 1.1.3, each site can set **SMTP Port** and **Use STARTTLS** under

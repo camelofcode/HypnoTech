@@ -132,7 +132,8 @@ public static class DemoCmsMappings
                 .MapMembers(schedule =>
                 {
                     schedule.MapId(entry => entry.Id);
-                    schedule.MapTextInputMember(entry => entry.Time, isNameField: true).Required();
+                    schedule.MapTextInputMember(entry => entry.Time, isNameField: true)
+                        .WithDisplayText("Start time").Required();
                     schedule.MapTextInputMember(entry => entry.Title).Required();
                     schedule.MapStaticSelectListMemberMapping(entry => entry.Format)
                         .SetListOptions(new List<SelectListItem>
@@ -140,7 +141,7 @@ public static class DemoCmsMappings
                             new("Performance", "Performance"),
                             new("Interval", "Interval"),
                             new("Discussion", "Discussion")
-                        }).Required();
+                        }).WithDisplayText("Session format").Required();
                     schedule.CanBeOrdered(entry => entry.Order);
                 }).SetSingularObjectName("Schedule item").Required();
             map.SetIcon("fa fa-calendar");
