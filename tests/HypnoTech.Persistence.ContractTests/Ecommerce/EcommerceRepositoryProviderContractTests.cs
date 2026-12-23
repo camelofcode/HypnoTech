@@ -161,14 +161,20 @@ public abstract class EcommerceRepositoryProviderContractTests
             Assert.Null(await repository.SavePromotionAsync(offer, token));
             var sale = new Promotion
             {
-                Name = "Weekend", Enabled = true, DiscountAmount = 10m,
+                Name = "Weekend",
+                Enabled = true,
+                DiscountAmount = 10m,
                 QualifyingProducts = [new() { WholeShop = true }]
             };
             Assert.Null(await repository.SavePromotionAsync(sale, token));
             var draft = new Promotion
             {
-                Id = offer.Id, Name = "Draft", Code = "PRINT", DiscountAmount = 25m,
-                StartsAt = DateTimeOffset.UtcNow.AddDays(1), MaximumTotalUses = 1,
+                Id = offer.Id,
+                Name = "Draft",
+                Code = "PRINT",
+                DiscountAmount = 25m,
+                StartsAt = DateTimeOffset.UtcNow.AddDays(1),
+                MaximumTotalUses = 1,
                 QualifyingProducts = [new() { MerchId = print.Id }]
             };
             List<BasketItemSummary> items = [new() { MerchId = print.Id }];
