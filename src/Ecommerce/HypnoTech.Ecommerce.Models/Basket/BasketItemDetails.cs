@@ -24,6 +24,8 @@ namespace HypnoTech.Ecommerce.Models.Basket
 
         public decimal Discount => UnitDiscount * Quantity;
 
+        internal bool Limited { get; }
+
         public string PromotionId { get; }
 
         public string PromotionName { get; }
@@ -48,6 +50,7 @@ namespace HypnoTech.Ecommerce.Models.Basket
             DownloadCodeId = line.DownloadCodeId;
             OriginalUnitPrice = line.OriginalUnitPrice;
             Quantity = quantity;
+            Limited = promotion?.MaximumTotalUses != null;
             PromotionId = promotion?.Id;
             PromotionName = promotion?.Name;
             PromotionCode = promotion?.Code?.Trim();

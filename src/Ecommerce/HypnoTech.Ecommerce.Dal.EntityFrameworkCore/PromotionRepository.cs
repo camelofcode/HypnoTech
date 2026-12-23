@@ -34,6 +34,7 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
             if (string.IsNullOrEmpty(promotion.Id))
             {
                 promotion.Id = Guid.NewGuid().ToString("N");
+                promotion.ReservedUses = promotion.RedeemedUses = 0;
                 context.Add(promotion);
             }
             else
@@ -44,7 +45,11 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
                 {
                     return "Promotion no longer exists.";
                 }
-                context.Entry(existing).CurrentValues.SetValues(promotion);
+                var entry = context.Entry(existing);
+                entry.CurrentValues.SetValues(promotion);
+                // An admin edit must never overwrite a concurrent checkout.
+                entry.Property(p => p.ReservedUses).IsModified = false;
+                entry.Property(p => p.RedeemedUses).IsModified = false;
                 existing.QualifyingProducts = promotion.QualifyingProducts;
                 existing.RewardProducts = promotion.RewardProducts;
             }

@@ -7,6 +7,7 @@ using HypnoTech.Ecommerce.Models;
 using HypnoTech.MongoDb;
 using Microsoft.Extensions.Options;
 using MongoDB.Bson;
+using MongoDB.Driver;
 
 namespace HypnoTech.Ecommerce.Dal.MongoDb.Repositories
 {
@@ -31,13 +32,19 @@ namespace HypnoTech.Ecommerce.Dal.MongoDb.Repositories
             if (string.IsNullOrEmpty(promotion.Id))
             {
                 promotion.Id = ObjectId.GenerateNewId().ToString();
+                promotion.ReservedUses = promotion.RedeemedUses = 0;
                 await Collection.InsertOneAsync(promotion.ToBsonDocument(), cancellationToken: cancellationToken);
             }
             else
             {
-                var result = await Collection.ReplaceOneAsync(
+                // Keep current checkout reservations and counters even when the editor was already open.
+                var changes = promotion.ToBsonDocument();
+                changes.Remove("_id");
+                changes.Remove("reservedUses");
+                changes.Remove("redeemedUses");
+                var result = await Collection.UpdateOneAsync(
                     new BsonDocument("_id", new ObjectId(promotion.Id)),
-                    promotion.ToBsonDocument(), cancellationToken: cancellationToken);
+                    new BsonDocument("$set", changes), cancellationToken: cancellationToken);
                 if (result.MatchedCount == 0)
                 {
                     return "Promotion no longer exists.";

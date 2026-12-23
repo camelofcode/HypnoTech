@@ -111,6 +111,8 @@
                 <label for="@prefix-total">Maximum total uses</label>
                 <input class="form-control" id="@prefix-total" name="MaximumTotalUses" type="number" min="1"
                        value="@offer.MaximumTotalUses" placeholder="Unlimited" />
+                <small class="form-text text-muted">Counts once per order, even when several items qualify.
+                    Starting payment reserves a use until payment succeeds or the order is cancelled.</small>
             </div>
         </div>
     </fieldset>

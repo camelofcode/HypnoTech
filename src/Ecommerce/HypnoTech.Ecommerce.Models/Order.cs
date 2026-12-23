@@ -11,6 +11,9 @@ namespace HypnoTech.Ecommerce.Models
 
         public string PaymentId { get; set; }
 
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string PromotionReservationId { get; set; }
+
         // Stripe Checkout uses session IDs. Existing PayPal records require no migration.
         public string PaymentProvider => PaymentId?.StartsWith("cs_", StringComparison.Ordinal) == true
             ? "Stripe" : "PayPal";

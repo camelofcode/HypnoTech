@@ -68,6 +68,19 @@ performs two best-effort replacements because changing that behaviour could requ
 replica-set transaction and would alter production assumptions. This is an explicit
 provider difference, not a relational design target.
 
+A limited promotion has one reservation per order, regardless of the number
+of discounted lines. The [ecommerce contracts](../tests/HypnoTech.Persistence.ContractTests/Ecommerce/EcommerceRepositoryProviderContractTests.cs)
+cover competition for the last use, partial failure, concurrent callbacks
+and admin edits. A checkout takes all its reservations in promotion ID order.
+Only the winning order transition consumes or releases the reservations.
+
+EF Core uses one transaction for acquisition and another for settlement
+with the order status. Standalone MongoDB uses an atomic conditional update
+per promotion and releases earlier reservations if another claim fails.
+The reservation ID makes settlement idempotent. A process interruption
+between MongoDB writes can leave a reservation pending. Reconcile it against
+the order and provider outcome before releasing it.
+
 ## EF Core startup lifecycle
 
 EF Core hosts will apply pending migrations automatically during startup by default,

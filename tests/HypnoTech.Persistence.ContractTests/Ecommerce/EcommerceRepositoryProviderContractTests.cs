@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using HypnoTech.Common.Dtos.Requests;
 using HypnoTech.Common.Models.Settings;
+using HypnoTech.Ecommerce.Dal.Repositories;
 using HypnoTech.Ecommerce.Models;
 using HypnoTech.Ecommerce.Models.Basket;
 using Xunit;
@@ -320,6 +321,96 @@ public abstract class EcommerceRepositoryProviderContractTests
             Assert.Null(tape.PromotionCode);
             Assert.Null(tape.UnitDiscount);
             Assert.Equal(6m, tape.OriginalUnitPrice);
+        });
+    }
+
+    private static Promotion LimitedOffer(string name) => new()
+    {
+        Name = name, Enabled = true, MaximumTotalUses = 1, DiscountAmount = 20m,
+        QualifyingProducts = [new() { WholeShop = true }]
+    };
+
+    [Fact]
+    public async Task Only_one_checkout_can_reserve_the_last_use_and_only_payment_consumes_it()
+    {
+        await ForEachContextAsync(async context =>
+        {
+            var token = TestContext.Current.CancellationToken;
+            var promotions = context.PromotionRepository;
+            var orders = Assert.IsAssignableFrom<IPromotionOrderRepository>(context.OrderRepository);
+            await context.SeedCountriesAsync(
+                [new Country { Code = "GB", DisplayText = "United Kingdom", Region = "UK" }], token);
+            var offer = LimitedOffer("One use");
+            Assert.Null(await promotions.SavePromotionAsync(offer, token));
+            var buyers = new[] { "first", "second" };
+            var results = await Task.WhenAll(buyers.Select(id =>
+                orders.TryReservePromotionsAsync(id, [offer.Id, offer.Id], token)));
+            var winner = Assert.Single(buyers.Where((_, i) => results[i]));
+            var order = CreateOrder("cs_test_last");
+            order.PromotionReservationId = winner;
+            await orders.SaveOrderAsync(order, token);
+            offer.Name = "Edited during checkout";
+            Assert.Null(await promotions.SavePromotionAsync(offer, token));
+            var pending = Assert.Single(await promotions.GetPromotionsAsync(token));
+            Assert.Equal(1, pending.ReservedUses);
+            Assert.Equal(0, pending.RedeemedUses);
+            Assert.Equal(0, pending.RemainingUses);
+
+            await orders.CancelOrderAsync(order.PaymentId, token);
+            await orders.CancelOrderAsync(order.PaymentId, token);
+            Assert.Equal(1, Assert.Single(await promotions.GetPromotionsAsync(token)).RemainingUses);
+            Assert.True(await orders.TryReservePromotionsAsync("next", [offer.Id], token));
+            var paid = CreateOrder("cs_test_paid");
+            paid.PromotionReservationId = "next";
+            await orders.SaveOrderAsync(paid, token);
+            var callback = new PaymentCompletion { PaymentId = paid.PaymentId, SaleId = "pi_test" };
+            var completed = await Task.WhenAll(orders.CompleteOrderAsync(callback, token),
+                orders.CompleteOrderAsync(callback, token));
+            Assert.Single(completed.Where(result => result != null));
+            await orders.CancelOrderAsync(paid.PaymentId, token);
+            await orders.ReleasePromotionsAsync("next", token);
+            Assert.False(await orders.TryReservePromotionsAsync("extra", [offer.Id], token));
+            Assert.Null(await promotions.SavePromotionAsync(offer, token));
+            var used = Assert.Single(await promotions.GetPromotionsAsync(token));
+            Assert.Equal(0, used.ReservedUses);
+            Assert.Equal(1, used.RedeemedUses);
+            Assert.Equal(0, used.RemainingUses);
+        });
+    }
+
+    [Fact]
+    public async Task A_failed_reservation_releases_other_offers_and_paypal_execution_excludes_cancellation()
+    {
+        await ForEachContextAsync(async context =>
+        {
+            var token = TestContext.Current.CancellationToken;
+            var promotions = context.PromotionRepository;
+            var orders = Assert.IsAssignableFrom<IPromotionOrderRepository>(context.OrderRepository);
+            await context.SeedCountriesAsync(
+                [new Country { Code = "GB", DisplayText = "United Kingdom", Region = "UK" }], token);
+            Assert.Null(await promotions.SavePromotionAsync(LimitedOffer("Offer one"), token));
+            Assert.Null(await promotions.SavePromotionAsync(LimitedOffer("Offer two"), token));
+            var ids = (await promotions.GetPromotionsAsync(token)).Select(p => p.Id).Order(StringComparer.Ordinal).ToArray();
+            Assert.True(await orders.TryReservePromotionsAsync("existing", [ids[1]], token));
+            Assert.False(await orders.TryReservePromotionsAsync("both", ids, token));
+            Assert.True(await orders.TryReservePromotionsAsync("retry", [ids[0]], token));
+            await orders.ReleasePromotionsAsync("existing", token);
+            await orders.ReleasePromotionsAsync("retry", token);
+            Assert.True(await orders.TryReservePromotionsAsync("paypal", ids, token));
+            var order = CreateOrder("PAY-LIMITED");
+            order.PromotionReservationId = "paypal";
+            await orders.SaveOrderAsync(order, token);
+            Assert.True(await orders.TryBeginPayPalExecutionAsync(order.PaymentId, token));
+            Assert.False(await orders.TryBeginPayPalExecutionAsync(order.PaymentId, token));
+            await orders.CancelOrderAsync(order.PaymentId, token);
+            Assert.False(await orders.TryReservePromotionsAsync("too-late", ids, token));
+            Assert.NotNull(await orders.CompleteOrderAsync(new PaymentCompletion { PaymentId = order.PaymentId }, token));
+            Assert.All(await promotions.GetPromotionsAsync(token), p => Assert.Equal(1, p.RedeemedUses));
+
+            using var cancelled = new CancellationTokenSource();
+            cancelled.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                orders.TryReservePromotionsAsync("cancelled", ids, cancelled.Token));
         });
     }
 

@@ -22,6 +22,7 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
             services.TryAddTransient<IPostageProfileRepository, PostageProfileRepository>();
             services.TryAddTransient<IPromotionRepository, PromotionRepository>();
             services.TryAddTransient<IOrderRepository, OrderRepository>();
+            services.TryAddTransient<IPromotionOrderRepository, OrderRepository>();
             services.TryAddTransient<IDownloadCodeRepository, DownloadCodeRepository>();
             return services;
         }

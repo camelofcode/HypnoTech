@@ -51,11 +51,12 @@ namespace HypnoTech.Ecommerce.Models.Basket
             var at = now ?? DateTimeOffset.UtcNow;
             var active = promotions.Where(p => p.Enabled && p.DiscountAmount > 0 &&
                 (p.StartsAt == null || p.StartsAt <= at) && (p.EndsAt == null || at < p.EndsAt)).ToArray();
-            var automatic = active.Where(p => string.IsNullOrWhiteSpace(p.Code)).ToArray();
-            var codes = active.Where(p => !string.IsNullOrEmpty(_promotionCode) &&
+            var automatic = active.Where(p => p.RemainingUses != 0 && string.IsNullOrWhiteSpace(p.Code)).ToArray();
+            var matching = active.Where(p => !string.IsNullOrEmpty(_promotionCode) &&
                     string.Equals(p.Code?.Trim(), _promotionCode, StringComparison.OrdinalIgnoreCase))
                 .OrderBy(p => p.Id, StringComparer.Ordinal).ToArray();
 
+            var codes = matching.Where(p => p.RemainingUses != 0).ToArray();
             var lines = basket.Items;
             basket.Items = BestPrice(lines, automatic, codes);
             if (!string.IsNullOrEmpty(_promotionCode))
@@ -63,7 +64,7 @@ namespace HypnoTech.Ecommerce.Models.Basket
                 var saving = basket.Items.Where(item => !string.IsNullOrEmpty(item.PromotionCode)).Sum(item => item.Discount);
                 basket.PromotionCodeMessage = saving > 0
                     ? $"Code applied. You save {Currency(saving)} with this code."
-                    : ExplainUnusedCode(lines, codes, basket.Discount);
+                    : ExplainUnusedCode(lines, matching, basket.Discount);
             }
             if (RewardChoiceLimit > 0 && lines.Count > 0)
             {
@@ -158,6 +159,18 @@ namespace HypnoTech.Ecommerce.Models.Basket
             var message = "There are no eligible items in your basket for this code.";
             foreach (var code in codes)
             {
+                if (code.RemainingUses == 0)
+                {
+                    if (code.ReservedUses > 0 && code.RedeemedUses < code.MaximumTotalUses)
+                    {
+                        message = "All remaining uses of this code are reserved by other checkouts.";
+                    }
+                    else
+                    {
+                        message = "This code has reached its total use limit.";
+                    }
+                    continue;
+                }
                 var eligible = PromotionPricing.QualifyingLines(lines, code);
                 var pair = code.Type == PromotionType.BuyXGetY;
                 if (eligible.Count == 0 && !pair)

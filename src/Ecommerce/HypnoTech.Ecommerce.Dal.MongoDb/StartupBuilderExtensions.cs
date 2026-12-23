@@ -67,6 +67,10 @@ namespace HypnoTech.Ecommerce.Dal.MongoDb
                 cm.MapMember(p => p.DiscountAmount).SetElementName("discountAmount").SetSerializer(new DecimalSerializer(BsonType.Decimal128));
                 cm.MapMember(p => p.MaximumUsesPerOrder).SetElementName("maximumUsesPerOrder");
                 cm.MapMember(p => p.MaximumTotalUses).SetElementName("maximumTotalUses");
+                cm.MapMember(p => p.ReservedUses).SetElementName("reservedUses");
+                cm.MapMember(p => p.RedeemedUses).SetElementName("redeemedUses");
+                // The repository owns the reservation IDs. They never enter an admin edit.
+                cm.SetIgnoreExtraElements(true);
             });
 
             BsonClassMapRegistration.RegisterIfNeeded<PromotionProductSelection>(cm =>
@@ -97,6 +101,7 @@ namespace HypnoTech.Ecommerce.Dal.MongoDb
             {
                 cm.MapMember(c => c.DateTime).SetElementName("createdDate").SetSerializer(new DateTimeSerializer(BsonType.DateTime));
                 cm.MapMember(c => c.PaymentId).SetElementName("paymentId");
+                cm.MapMember(c => c.PromotionReservationId).SetElementName("promotionReservationId").SetIgnoreIfNull(true);
                 cm.MapMember(c => c.SaleId).SetElementName("saleId");
                 cm.MapMember(c => c.SaleUrl).SetElementName("saleUrl");
                 cm.MapMember(c => c.PayerId).SetElementName("payerId");

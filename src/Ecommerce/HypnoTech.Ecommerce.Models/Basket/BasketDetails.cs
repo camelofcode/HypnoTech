@@ -18,6 +18,9 @@ namespace HypnoTech.Ecommerce.Models.Basket
 
         public string PromotionCodeMessage { get; set; }
 
+        public string[] GetLimitedPromotionIds() => Items.Where(i => i.Limited && i.UnitDiscount > 0)
+            .Select(i => i.PromotionId).Distinct().ToArray();
+
         public List<BasketReward> RewardChoices { get; } = [];
 
         public List<string> DownloadCodeIds => Items.Where(p => !string.IsNullOrEmpty(p.DownloadCodeId)).Select(p => p.DownloadCodeId).ToList();

@@ -152,17 +152,10 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             {
                 return PaypalCreateResponse.Invalid(error);
             }
-            var payPalResponse = await _payPalService.CreatePaymentAsync(
-                details,
-                address,
-                cancellationToken);
-
-            if (payPalResponse.Status == "SUCCESS")
-            {
-                await _orderRepository.SaveOrderAsync(payPalResponse.Order, cancellationToken);
-            }
-
-            return payPalResponse;
+            return await StartPaymentAsync(details,
+                () => _payPalService.CreatePaymentAsync(details, address, cancellationToken),
+                response => response.Status == "SUCCESS" ? response.Order : null,
+                PaypalCreateResponse.Invalid, cancellationToken);
         }
 
         public async Task<StripeCreateResponse> PayWithStripeAsync(
@@ -185,12 +178,47 @@ namespace HypnoTech.Ecommerce.Frontend.Services
                 return StripeCreateResponse.Invalid("Stripe delivery is unavailable for the selected country.");
             }
 
-            var response = await _stripeService.CreatePaymentAsync(details, address, stripe, cancellationToken);
-            if (response.Status == "SUCCESS")
+            return await StartPaymentAsync(details,
+                () => _stripeService.CreatePaymentAsync(details, address, stripe, cancellationToken),
+                response => response.Status == "SUCCESS" ? response.Order : null,
+                StripeCreateResponse.Invalid, cancellationToken);
+        }
+
+        private async Task<T> StartPaymentAsync<T>(CheckoutDetails details, Func<Task<T>> create,
+            Func<T, Order> createdOrder, Func<string, T> invalid, CancellationToken cancellationToken)
+        {
+            var ids = details.GetLimitedPromotionIds();
+            var repository = _orderRepository as IPromotionOrderRepository;
+            string reservationId = null;
+            if (ids.Length > 0)
             {
-                await _orderRepository.SaveOrderAsync(response.Order, cancellationToken);
+                reservationId = Guid.NewGuid().ToString("N");
+                if (repository == null || !await repository.TryReservePromotionsAsync(reservationId, ids, cancellationToken))
+                {
+                    return invalid("A promotion is no longer available. Please review your updated basket before paying.");
+                }
             }
-            return response;
+
+            try
+            {
+                var response = await create();
+                var order = createdOrder(response);
+                if (order != null)
+                {
+                    order.PromotionReservationId = reservationId;
+                    await _orderRepository.SaveOrderAsync(order, cancellationToken);
+                    reservationId = null; // The pending order now owns the reservation.
+                }
+                return response;
+            }
+            finally
+            {
+                if (reservationId != null)
+                {
+                    // No payment link or client secret was returned to the buyer.
+                    await repository.ReleasePromotionsAsync(reservationId, CancellationToken.None);
+                }
+            }
         }
 
         public async Task<bool> StripeWebhookAsync(
@@ -221,6 +249,15 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             CancellationToken cancellationToken = default)
         {
             var emailConfig = (await _config.GetConfigAsync(cancellationToken)).Email;
+            // A cancelled PayPal approval must not be executed after its use has been released.
+            // Claim it before calling PayPal so cancellation cannot race execution.
+            if (_orderRepository is IPromotionOrderRepository orders &&
+                (await orders.GetOrderAsync(paymentId, cancellationToken))?.PromotionReservationId != null &&
+                (paymentId.StartsWith("cs_", StringComparison.Ordinal) ||
+                    !await orders.TryBeginPayPalExecutionAsync(paymentId, cancellationToken)))
+            {
+                return new PaypalExecuteResponse { Status = "INVALID" };
+            }
             var payPalResponse = await _payPalService.ExecutePaymentAsync(
                 paymentId,
                 payerId,

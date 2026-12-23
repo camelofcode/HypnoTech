@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using HypnoTech.Common.Dal.Repositories;
 using HypnoTech.Common.Dtos.Requests;
@@ -15,13 +16,85 @@ using System.Threading.Tasks;
 
 namespace HypnoTech.Ecommerce.Dal.MongoDb.Repositories
 {
-    public class OrderRepository : BaseMongoRepository, IOrderRepository
+    public class OrderRepository : BaseMongoRepository, IPromotionOrderRepository
     {
         private readonly ICountryRepository _countryRepository;
 
         public OrderRepository(IOptions<MongoOptions> config, ICountryRepository countryRepository) : base(config, "orders")
         {
             _countryRepository = countryRepository;
+        }
+
+        private IMongoCollection<BsonDocument> Promotions => Database.GetCollection<BsonDocument>("promotions");
+
+        public async Task<bool> TryReservePromotionsAsync(string reservationId,
+            IReadOnlyCollection<string> promotionIds, CancellationToken cancellationToken = default)
+        {
+            // The comparison and claim are one document update, including on standalone MongoDB.
+            var used = new BsonDocument("$add", new BsonArray
+            {
+                new BsonDocument("$ifNull", new BsonArray { "$reservedUses", 0 }),
+                new BsonDocument("$ifNull", new BsonArray { "$redeemedUses", 0 })
+            });
+            var update = Builders<BsonDocument>.Update
+                .Push("reservationIds", reservationId).Inc("reservedUses", 1);
+            var reserved = false;
+            try
+            {
+                foreach (var id in promotionIds.Distinct().Order(StringComparer.Ordinal))
+                {
+                    var filter = new BsonDocument
+                    {
+                        { "_id", new ObjectId(id) },
+                        { "enabled", true },
+                        { "reservationIds", new BsonDocument("$ne", reservationId) },
+                        { "$expr", new BsonDocument("$lt", new BsonArray { used, "$maximumTotalUses" }) }
+                    };
+                    var result = await Promotions.UpdateOneAsync(filter, update, cancellationToken: cancellationToken);
+                    if (result.ModifiedCount == 0)
+                    {
+                        return false;
+                    }
+                }
+                reserved = true;
+                return true;
+            }
+            finally
+            {
+                if (!reserved)
+                {
+                    // A disconnected request still needs to unwind any earlier claims.
+                    await ReleasePromotionsAsync(reservationId, CancellationToken.None);
+                }
+            }
+        }
+
+        public Task ReleasePromotionsAsync(string reservationId, CancellationToken cancellationToken = default) =>
+            SettleAsync(reservationId, false, cancellationToken);
+
+        private async Task SettleAsync(string reservationId, bool paid, CancellationToken cancellationToken)
+        {
+            if (reservationId == null)
+            {
+                return;
+            }
+
+            var update = Builders<BsonDocument>.Update.Pull("reservationIds", reservationId).Inc("reservedUses", -1);
+            if (paid)
+            {
+                update = update.Inc("redeemedUses", 1);
+            }
+            await Promotions.UpdateManyAsync(new BsonDocument("reservationIds", reservationId), update,
+                cancellationToken: cancellationToken);
+        }
+
+        public async Task<bool> TryBeginPayPalExecutionAsync(string paymentId, CancellationToken cancellationToken = default)
+        {
+            var pending = CreatedOrder(paymentId);
+            pending.Add("promotionReservationId", new BsonDocument("$ne", BsonNull.Value));
+            var result = await Collection.UpdateOneAsync(pending,
+                Builders<BsonDocument>.Update.Set("status", "EXECUTING"), cancellationToken: cancellationToken);
+            return result.ModifiedCount == 1;
         }
 
         public async Task SaveOrderAsync(Order order, CancellationToken cancellationToken = default)
@@ -42,18 +115,30 @@ namespace HypnoTech.Ecommerce.Dal.MongoDb.Repositories
                 .Set("saleId", completion.SaleId)
                 .Set("saleUrl", completion.SaleUrl)
                 .Set("emailAddress", completion.EmailAddress);
+            var pending = Builders<BsonDocument>.Filter.Eq("paymentId", completion.PaymentId) &
+                Builders<BsonDocument>.Filter.In("status", new[] { "CREATED", "EXECUTING" });
             var document = await Collection.FindOneAndUpdateAsync(
-                CreatedOrder(completion.PaymentId), update,
+                pending, update,
                 new FindOneAndUpdateOptions<BsonDocument> { ReturnDocument = ReturnDocument.After },
                 cancellationToken);
-            return document == null ? null : BsonSerializer.Deserialize<Order>(document);
+            if (document == null)
+            {
+                return null;
+            }
+            var order = BsonSerializer.Deserialize<Order>(document);
+            await SettleAsync(order.PromotionReservationId, true, CancellationToken.None);
+            return order;
         }
 
         public async Task CancelOrderAsync(string paymentId, CancellationToken cancellationToken = default)
         {
-            await Collection.UpdateOneAsync(
+            var document = await Collection.FindOneAndUpdateAsync(
                 CreatedOrder(paymentId), Builders<BsonDocument>.Update.Set("status", "CANCELLED"),
                 cancellationToken: cancellationToken);
+            if (document != null && document.TryGetValue("promotionReservationId", out var id))
+            {
+                await ReleasePromotionsAsync(id.AsString, CancellationToken.None);
+            }
         }
 
         private static BsonDocument CreatedOrder(string paymentId) =>

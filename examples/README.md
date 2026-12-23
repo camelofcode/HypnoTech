@@ -210,9 +210,9 @@ scheduled period. New offers start disabled.
   the discount to 50% and the maximum uses per order to one.
 
 Lantern House enables **Sale**, **Money off** and **Buy X get Y** with
-`Ecommerce:PromotionsEnabled` in Website. Tick **Enabled** and leave maximum
-total uses blank. The start time is inclusive and the end time is exclusive.
-Offers with a total use limit can be configured but remain inactive.
+`Ecommerce:PromotionsEnabled` in Website. Tick **Enabled** to activate an
+offer. The start time is inclusive and the end time is exclusive. Leave
+**Maximum total uses** blank for an unlimited number of orders.
 
 To try a variant sale, choose **Lantern House risograph · Indigo** under
 **Qualifying items**, set a 20% discount and limit the sale to one use per order.
@@ -265,6 +265,25 @@ The basket drawer and basket page suggest up to three options when adding
 one item would complete an offer. The button shows the change in merchandise
 subtotal, including any other savings replaced by the offer. Customers can
 also add qualifying and reward items directly from the shop in either order.
+
+### Limit the number of orders
+
+Set **Maximum total uses** on `PAIR` to one. Leave **Maximum uses per order**
+blank. Four Amber prints now earn two free copies in one order. The buyer
+saves £28 and pays £34.50 including standard UK delivery. Opening the basket
+and reviewing delivery leaves the one use available.
+
+Starting payment reserves one use of each limited promotion that actually
+saves money. Refresh **Settings → Promotions** to see redeemed, reserved and
+remaining counts. If another buyer takes the last use, checkout updates the
+price and asks the buyer to review it before paying. Payment confirmation
+turns a reservation into a redemption. Failed payment creation, PayPal
+cancellation and verified Stripe expiry or asynchronous failure release it.
+
+The calculation-only preview stops before payment. The local integration
+tests exercise reservations using synthetic payment responses. Closing a
+browser leaves an open payment pending. PayPal orders abandoned without a
+return or cancellation stay reserved until their outcome is resolved.
 
 ## Payment settings
 

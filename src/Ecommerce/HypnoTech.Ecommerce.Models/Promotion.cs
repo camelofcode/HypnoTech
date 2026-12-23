@@ -50,5 +50,12 @@ namespace HypnoTech.Ecommerce.Models
         public int? MaximumUsesPerOrder { get; set; }
 
         public int? MaximumTotalUses { get; set; }
+
+        public int ReservedUses { get; set; }
+
+        public int RedeemedUses { get; set; }
+
+        public int? RemainingUses => MaximumTotalUses is int limit
+            ? Math.Max(0, limit - RedeemedUses - ReservedUses) : null;
     }
 }

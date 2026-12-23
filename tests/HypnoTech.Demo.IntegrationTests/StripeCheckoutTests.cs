@@ -59,9 +59,16 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
         var dbName = $"checkout_{Guid.NewGuid():N}";
         var db = new MongoClient($"mongodb://{mongo.Host}:{mongo.Port}").GetDatabase(dbName);
         var requests = new ConcurrentQueue<(string Auth, string Key, IFormCollection Form)>();
+        var rejectSession = false;
         await using var paypal = await PayPalServiceTests.PayPalApiStub.StartAsync();
         await using var api = await StartApiAsync(async context =>
         {
+            if (rejectSession)
+            {
+                context.Response.StatusCode = 400;
+                await context.Response.WriteAsJsonAsync(new { error = new { message = "Unavailable" } }, context.RequestAborted);
+                return;
+            }
             requests.Enqueue((context.Request.Headers.Authorization, context.Request.Headers["Idempotency-Key"],
                 await context.Request.ReadFormAsync(context.RequestAborted)));
             await context.Response.WriteAsJsonAsync(new
@@ -196,10 +203,18 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             var sale = new Promotion
             {
                 Name = "Prints sale", Enabled = saleEnabled, DiscountAmount = pair ? 100m : 20m, Code = code,
+                MaximumTotalUses = pair ? 1 : code == null ? null : 2,
                 Type = type, QualifyingProducts = [new() { Category = "Shop", SubCategory = "Prints" }],
                 RewardProducts = pair ? [new() { Category = "Shop", SubCategory = "Prints" }] : []
             };
             Assert.Null(await promotions.SavePromotionAsync(sale, token));
+            async Task CheckUsesAsync(int reserved, int redeemed)
+            {
+                var offer = Assert.Single(await promotions.GetPromotionsAsync(token));
+                Assert.Equal(reserved, offer.ReservedUses);
+                Assert.Equal(redeemed, offer.RedeemedUses);
+            }
+            var service = scope.ServiceProvider.GetRequiredService<ICheckoutService>();
             if (saleEnabled)
             {
                 if (code != null)
@@ -216,8 +231,22 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
                 Assert.Empty(requests);
                 Assert.Empty(paypal.RequestPaths);
                 form["summary.expectedTotal"] = total.ToString("F2");
-                var payment = await client.PostAsync("/Checkout/Pay", new FormUrlEncodedContent(form), token);
-                Assert.Contains("SUCCESS", await payment.Content.ReadAsStringAsync(token));
+                async Task<string> StartPayPalAsync()
+                {
+                    using var payment = await client.PostAsync("/Checkout/Pay", new FormUrlEncodedContent(form), token);
+                    return await payment.Content.ReadAsStringAsync(token);
+                }
+                if (pair)
+                {
+                    var attempts = await Task.WhenAll(StartPayPalAsync(), StartPayPalAsync());
+                    Assert.Single(attempts, body => body.Contains("SUCCESS"));
+                    Assert.Contains("review your updated basket", Assert.Single(attempts, body => body.Contains("INVALID")));
+                    Assert.Single(paypal.RequestPaths, path => path == "/v1/payments/payment");
+                }
+                else
+                {
+                    Assert.Contains("SUCCESS", await StartPayPalAsync());
+                }
                 Assert.Contains($"\"price\":\"{unitPence / 100m:F2}\"", paypal.CreateRequestBody);
                 Assert.Contains($"\"total\":\"{total:F2}\"", paypal.CreateRequestBody);
                 if (pair)
@@ -234,6 +263,17 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
                 if (pair)
                 {
                     Assert.Contains(paypalOrder.Items, item => item.RowPrice == 0m);
+                    await CheckUsesAsync(1, 0);
+                    Assert.Contains("total has changed", await (await PayAsync()).Content.ReadAsStringAsync(token));
+                    Assert.Empty(requests);
+                    await service.CancelAsync(paypalOrder.PaymentId, token);
+                    await CheckUsesAsync(0, 0);
+                    Assert.Equal("INVALID", (await service.CompleteAsync(paypalOrder.PaymentId, "payer", token)).Status);
+                    Assert.DoesNotContain("/v1/payments/payment/PAY-SYNTHETIC/execute", paypal.RequestPaths);
+                    rejectSession = true;
+                    Assert.Contains("INVALID", await (await PayAsync()).Content.ReadAsStringAsync(token));
+                    rejectSession = false;
+                    await CheckUsesAsync(0, 0);
                 }
             }
             using var response = await PayAsync();
@@ -287,7 +327,16 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             {
                 Assert.Equal(14m, Assert.Single(created.Items, item => item.RowPrice == 0m).UnitDiscount);
             }
-            await promotions.RemovePromotionAsync(sale.Id, token);
+            if (code == null)
+            {
+                await promotions.RemovePromotionAsync(sale.Id, token);
+            }
+            else
+            {
+                await CheckUsesAsync(pair ? 1 : 2, 0);
+                await service.CancelAsync(SessionId, token);
+                await CheckUsesAsync(pair ? 1 : 2, 0);
+            }
             profile.UnitedKingdom.TrackingSurcharge = 9m;
             await profiles.UpdateProfileAsync(profile, token);
             const string returnUrl = "/Checkout/StripeReturn?session_id=" + SessionId;
@@ -332,11 +381,30 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             Assert.Contains("SYNTHETIC-1", await File.ReadAllTextAsync(email, token));
             Assert.Contains("Payment confirmed", await client.GetStringAsync(returnUrl, token));
 
+            if (code != null)
+            {
+                await CheckUsesAsync(pair ? 0 : 1, 1);
+                if (!pair)
+                {
+                    Assert.Equal("SUCCESS", (await service.CompleteAsync("PAY-SYNTHETIC", "payer", token)).Status);
+                    await CheckUsesAsync(0, 2);
+                }
+                sale.MaximumTotalUses++;
+                Assert.Null(await promotions.SavePromotionAsync(sale, token));
+                created.PromotionReservationId = "expiry";
+                Assert.True(await scope.ServiceProvider.GetRequiredService<IPromotionOrderRepository>()
+                    .TryReservePromotionsAsync("expiry", [sale.Id], token));
+                await CheckUsesAsync(1, pair ? 1 : 2);
+            }
             created.PaymentId = "cs_test_expired";
             await orders.SaveOrderAsync(created, token);
             Assert.Equal(HttpStatusCode.OK, await NotifyAsync(client, totalPence, type: "checkout.session.expired",
                 id: created.PaymentId, status: "unpaid"));
             Assert.Equal("CANCELLED", (await orders.GetOrderAsync(created.PaymentId, token)).Status);
+            if (code != null)
+            {
+                await CheckUsesAsync(0, pair ? 1 : 2);
+            }
             await host.StopAsync(token);
         }
         finally

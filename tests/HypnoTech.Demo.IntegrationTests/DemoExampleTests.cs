@@ -266,13 +266,14 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
         Assert.Null(await promotions.SavePromotionAsync(other, token));
 
         // These offers must not affect an automatic sale, even if a caller supplies a code.
+        var reservations = services.GetRequiredService<IPromotionOrderRepository>();
         summary.PromotionCode = "SECRET";
         foreach (var excluded in new Promotion[]
         {
             new() { StartsAt = now.AddDays(2) },
             new() { EndsAt = now.AddDays(-2) },
             new() { Code = "OTHER" },
-            new() { MaximumTotalUses = 2 },
+            new() { MaximumTotalUses = 1 },
             new() { Type = PromotionType.MoneyOff, Code = "SECRET", MaximumTotalUses = 1 },
             new() { Type = PromotionType.BuyXGetY, MaximumTotalUses = 1, RewardProducts = [new() { WholeShop = true }] }
         })
@@ -282,6 +283,10 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
             excluded.DiscountAmount = 90m;
             excluded.QualifyingProducts = [new() { WholeShop = true }];
             Assert.Null(await promotions.SavePromotionAsync(excluded, token));
+            if (excluded.MaximumTotalUses != null)
+            {
+                Assert.True(await reservations.TryReservePromotionsAsync(excluded.Id, [excluded.Id], token));
+            }
         }
 
         basket = await services.GetRequiredService<IBasketService>().GetDetailsAsync(summary, token);

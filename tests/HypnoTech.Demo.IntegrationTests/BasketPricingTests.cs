@@ -259,6 +259,38 @@ public sealed class BasketPricingTests
     }
 
     [Fact]
+    public void Multiple_pairs_use_one_redemption_and_exhausted_offers_yield_to_the_next_best_price()
+    {
+        var pair = Discovery();
+        pair.Code = "PAIR";
+        pair.MaximumUsesPerOrder = 2;
+        pair.MaximumTotalUses = 1;
+        var summary = Basket("album", "album", "ep", "ep");
+        summary.PromotionCode = pair.Code;
+        var sale = new Promotion
+        {
+            Id = "sale", Enabled = true, DiscountAmount = 10m,
+            QualifyingProducts = [new() { WholeShop = true }]
+        };
+        var pricing = new BasketPricing(summary, Catalogue()) { RewardChoiceLimit = 3 };
+        BasketDetails Quote() => pricing.Calculate([pair, sale], Now);
+        Assert.Equal(8m, Quote().Discount);
+        Assert.Equal([pair.Id], Quote().GetLimitedPromotionIds());
+        Assert.Equal(1, pair.RemainingUses);
+        pair.ReservedUses = 1;
+        Assert.Equal(4m, Quote().Discount);
+        Assert.Empty(Quote().GetLimitedPromotionIds());
+        Assert.Empty(Quote().RewardChoices);
+        Assert.Contains("reserved", Quote().PromotionCodeMessage);
+        pair.ReservedUses = 0;
+        pair.RedeemedUses = 1;
+        Assert.Contains("limit", Quote().PromotionCodeMessage);
+        Assert.Null(Quote().AppliedPromotionCode);
+        pair.MaximumTotalUses = 2;
+        Assert.Equal(8m, Quote().Discount);
+    }
+
+    [Fact]
     public void Fixed_code_is_capped_once_on_eligible_merchandise_and_competes_with_automatic_savings()
     {
         var code = new Promotion

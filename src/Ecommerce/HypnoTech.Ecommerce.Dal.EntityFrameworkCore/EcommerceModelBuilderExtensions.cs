@@ -8,6 +8,12 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
 {
+    internal sealed class PromotionReservation
+    {
+        public string ReservationId { get; set; }
+        public string PromotionId { get; set; }
+    }
+
     public static class EcommerceModelBuilderExtensions
     {
         public static ModelBuilder AddHypnoTechEcommerceModel(this ModelBuilder modelBuilder)
@@ -56,6 +62,7 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
             {
                 entity.ToTable("promotions");
                 StringId(entity);
+                entity.Ignore(p => p.RemainingUses);
                 entity.Property(p => p.MinimumSpend).HasPrecision(18, 2);
                 entity.Property(p => p.DiscountAmount).HasPrecision(18, 2);
                 var qualifying = entity.OwnsMany(p => p.QualifyingProducts);
@@ -67,11 +74,19 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
                 rewards.Property<int>("PersistenceId").ValueGeneratedOnAdd();
                 rewards.HasKey("PersistenceId");
             });
+            modelBuilder.Entity<PromotionReservation>(entity =>
+            {
+                entity.ToTable("promotions_Reservations");
+                entity.HasKey(r => new { r.ReservationId, r.PromotionId });
+                entity.Property(r => r.ReservationId).HasMaxLength(32);
+                entity.HasOne<Promotion>().WithMany().HasForeignKey(r => r.PromotionId).OnDelete(DeleteBehavior.Cascade);
+            });
             modelBuilder.Entity<Order>(entity =>
             {
                 entity.ToTable("orders");
                 entity.HasKey(order => order.PaymentId);
                 entity.Property(order => order.PaymentId).ValueGeneratedNever();
+                entity.Property(order => order.PromotionReservationId).HasMaxLength(32);
                 entity.Ignore(order => order.SpecialDeliveryCost);
                 entity.Property(order => order.TrackingSurcharge).HasPrecision(18, 2);
                 entity.Ignore(order => order.PostageDisplay);

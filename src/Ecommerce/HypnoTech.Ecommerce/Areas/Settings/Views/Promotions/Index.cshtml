@@ -11,7 +11,7 @@
 }
 <div class="container">
     <h1 class="mb-3">Promotions</h1>
-    <p>Offers can apply automatically or with a code. The basket selects the best savings. Offers with a total use limit are saved for later.</p>
+    <p>Offers can apply automatically or with a code. The basket selects the best savings.</p>
     @if (Model.Error != null && !adding && !Model.Promotions.Any(p => p.Id == Model.Editing.Id))
     {
         <div class="alert alert-danger" role="alert">@Model.Error</div>
@@ -27,7 +27,9 @@
     {
         var editing = Model.Editing?.Id == promotion.Id;
         var status = !promotion.Enabled ? "Disabled" : promotion.EndsAt <= now ? "Expired"
-            : promotion.StartsAt > now ? "Scheduled" : "Enabled";
+            : promotion.StartsAt > now ? "Scheduled"
+            : promotion.RedeemedUses >= promotion.MaximumTotalUses ? "Limit reached"
+            : promotion.RemainingUses == 0 ? "Fully reserved" : "Enabled";
         var type = promotion.Type switch
         {
             PromotionType.BuyXGetY => $"Buy {promotion.RequiredQuantity} get {promotion.RewardQuantity}",
@@ -41,6 +43,10 @@
                 <strong class="ml-1">@promotion.Name</strong>
                 <span class="badge @(status == "Enabled" ? "badge-success" : "badge-secondary") ml-2">@status</span>
                 <span class="d-block ml-3 text-muted">@type · @discount off · @(promotion.Code ?? "Automatic")</span>
+                @if (promotion.MaximumTotalUses.HasValue)
+                {
+                    <span class="d-block ml-3">@promotion.RedeemedUses redeemed · @promotion.ReservedUses reserved · @promotion.RemainingUses remaining</span>
+                }
             </summary>
             <div class="p-3 border-top">
                 @await Html.PartialAsync("_PromotionForm", new PromotionFormViewModel(editing ? Model.Editing : promotion, Model.Choices, editing ? Model.Error : null))

@@ -98,11 +98,13 @@ The [sandbox walkthrough](../examples/README.md#try-stripe-in-the-sandbox)
 covers the local webhook listener and the shared delivery form.
 
 The checkout keeps the PayPal routes and adds `PayWithStripe`, `StripeWebhook`
-and `StripeReturn` under `/Checkout`. No new order columns or BSON fields are
-required. The Checkout Session ID occupies `PaymentId` and the PaymentIntent
+and `StripeReturn` under `/Checkout`. The Checkout Session ID occupies
+`PaymentId` and the PaymentIntent
 ID occupies `SaleId`. The admin identifies Stripe by its `cs_` session prefix.
-Both built-in repositories condition completion and cancellation on
-`Status == "CREATED"`. Custom repositories must return null when another
+Both built-in repositories allow cancellation only from `CREATED`. For
+PayPal orders with a limited promotion, execution first claims the order
+by moving it to `EXECUTING`. This prevents a cancellation from releasing a
+use while PayPal processes payment. Custom repositories must return null when another
 caller already completed or cancelled the order to prevent duplicate fulfilment.
 
 Payment secrets remain in the configuration database. The initial page and
@@ -148,7 +150,8 @@ repository and apply the relational migrations before serving requests.
 `AddEcommerce` registers [IPromotionService](../src/Ecommerce/HypnoTech.Ecommerce.Frontend/Services/Interfaces/IPromotionService.cs).
 Use `GetProductPricesAsync` for the price of a single copy of each option.
 The shared basket and checkout services use active `Sale`, `MoneyOff` and
-`BuyXGetY` offers. Offers with a total redemption limit remain inactive.
+`BuyXGetY` offers. Check existing offers with a total use limit before upgrading.
+Enabled offers with remaining uses now participate in pricing.
 The [example code field](../examples/HypnoTech.Demo.Website/Views/Shared/_DiscountCode.cshtml)
 uses the existing cart and checkout view models. They keep one submitted code
 in a session cookie named after the cart cookie with a `-promotion` suffix.
@@ -186,6 +189,32 @@ promotions are disabled. For MongoDB, upgrade both hosts together. Older
 readers may reject the new fields. Back up discounted orders before reverting
 the SQL columns or removing `unitDiscount`, `promotionId`, `promotionName` and
 `promotionCode` from MongoDB order items.
+
+### Total use limits
+
+Both built-in order repositories implement
+[IPromotionOrderRepository](../src/Ecommerce/HypnoTech.Ecommerce.Dal/Repositories/IPromotionOrderRepository.cs).
+A custom `IOrderRepository` can still process orders without a limited
+promotion. Implement the additional interface to accept limited orders.
+Checkout reserves one use per distinct discounted promotion with a total
+limit before contacting the payment provider. Quotes never reserve uses.
+Editing an offer preserves counters. Orders placed while the offer is
+unlimited do not count towards a later limit.
+
+- Apply the new `PromotionRedemptions` migration for PostgreSQL or SQL Server
+  before starting either host, even if promotions are disabled. It adds
+  `ReservedUses` and `RedeemedUses` to promotions, the
+  `promotions_Reservations` table and nullable `orders.PromotionReservationId`.
+- Existing MongoDB documents need no backfill. Upgrade both hosts together.
+  Offers can contain `reservedUses`, `redeemedUses` and `reservationIds`.
+  Orders with a reservation also carry `promotionReservationId`.
+- Before rollback, stop new checkouts, resolve pending payments and back up
+  counts and reservations. Revert the SQL migration or remove the new BSON
+  fields before running older readers. Disable limited offers during rollback.
+
+See [reservation concurrency](persistence-contracts.md#concurrency-and-transactions)
+for provider differences. An abandoned PayPal checkout without a cancellation
+callback can retain a use. There is no automatic timer for unknown outcomes.
 
 ## Platform policy
 

@@ -54,9 +54,7 @@ namespace HypnoTech.Ecommerce.Frontend.Services
                 throw new InvalidOperationException("Promotions require an IPromotionRepository.");
             }
 
-            var promotions = await repository.GetPromotionsAsync(cancellationToken);
-            // Capped offers need redemption reservations before they can be honoured.
-            return promotions.Where(p => p.MaximumTotalUses == null).ToArray();
+            return (await repository.GetPromotionsAsync(cancellationToken)).ToArray();
         }
     }
 }

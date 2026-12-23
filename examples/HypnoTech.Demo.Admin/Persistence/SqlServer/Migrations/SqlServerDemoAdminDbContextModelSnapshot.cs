@@ -282,6 +282,22 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
                     b.ToTable("demoEvents", (string)null);
                 });
 
+            modelBuilder.Entity("HypnoTech.Ecommerce.Dal.EntityFrameworkCore.PromotionReservation", b =>
+                {
+                    b.Property<string>("ReservationId")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("PromotionId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("ReservationId", "PromotionId");
+
+                    b.HasIndex("PromotionId");
+
+                    b.ToTable("promotions_Reservations", (string)null);
+                });
+
             modelBuilder.Entity("HypnoTech.Ecommerce.Models.DownloadCodeCollection", b =>
                 {
                     b.Property<string>("Id")
@@ -375,6 +391,10 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<string>("PromotionReservationId")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
                     b.Property<string>("SaleId")
                         .HasColumnType("nvarchar(max)");
 
@@ -451,7 +471,13 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
                     b.Property<string>("Name")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int>("RedeemedUses")
+                        .HasColumnType("int");
+
                     b.Property<int>("RequiredQuantity")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ReservedUses")
                         .HasColumnType("int");
 
                     b.Property<int>("RewardQuantity")
@@ -726,6 +752,15 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
                         });
 
                     b.Navigation("Schedule");
+                });
+
+            modelBuilder.Entity("HypnoTech.Ecommerce.Dal.EntityFrameworkCore.PromotionReservation", b =>
+                {
+                    b.HasOne("HypnoTech.Ecommerce.Models.Promotion", null)
+                        .WithMany()
+                        .HasForeignKey("PromotionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("HypnoTech.Ecommerce.Models.DownloadCodeCollection", b =>

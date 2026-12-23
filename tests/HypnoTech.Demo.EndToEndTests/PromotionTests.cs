@@ -41,7 +41,7 @@ public sealed class PromotionTests(DemoEndToEndFixture fixture) : DemoPageTest(f
             Assert.True(await saved.EvaluateAsync<bool>("el => el.scrollWidth <= el.clientWidth"));
             await saved.GetByLabel("Offer type").SelectOptionAsync("Sale");
             await Expect(saved.GetByLabel("Reward items")).ToBeHiddenAsync();
-            await saved.GetByText("Cancel").ClickAsync();
+            await saved.GetByRole(AriaRole.Button, new() { Name = "Cancel", Exact = true }).ClickAsync();
             await saved.Locator("summary").ClickAsync();
             await Expect(saved.GetByLabel("Reward items")).ToHaveValueAsync("selected");
             await DeleteAsync(page, saved);
@@ -231,6 +231,7 @@ public sealed class PromotionTests(DemoEndToEndFixture fixture) : DemoPageTest(f
             await add.GetByLabel("Offer type").SelectOptionAsync("BuyXGetY");
             await add.GetByLabel("Enabled").CheckAsync();
             await add.GetByLabel("Promotion code").FillAsync("PAIR");
+            await add.GetByLabel("Maximum total uses").FillAsync("1");
             await add.GetByLabel("Discount value").FillAsync("100");
             await add.GetByLabel("Qualifying items").SelectOptionAsync("selected");
             await add.Locator(".qualifying-products").GetByLabel("Shop · Prints").CheckAsync();
@@ -238,6 +239,7 @@ public sealed class PromotionTests(DemoEndToEndFixture fixture) : DemoPageTest(f
             await add.GetByText("Save").ClickAsync();
             var saved = page.Locator("details").Filter(new() { HasText = "Print pair" });
             await Expect(saved.Locator("summary")).ToContainTextAsync("PAIR");
+            await Expect(saved.Locator("summary")).ToContainTextAsync("0 redeemed · 0 reserved · 1 remaining");
 
             var shop = await page.Context.NewPageAsync();
             await shop.GotoAsync($"{Fixture.WebsiteUrl}/shop/lantern-house-risograph");
@@ -257,6 +259,9 @@ public sealed class PromotionTests(DemoEndToEndFixture fixture) : DemoPageTest(f
             await shop.GetByLabel("Delivery country").SelectOptionAsync("GB");
             var total = shop.GetByTestId("checkout-page").Locator(".total dd");
             await Expect(total).ToHaveTextAsync("£18.50");
+            // Reviewing delivery is still a quote. Only starting payment should reserve the use.
+            await page.ReloadAsync();
+            await Expect(saved.Locator("summary")).ToContainTextAsync("0 redeemed · 0 reserved · 1 remaining");
             await shop.GetByTestId("checkout-page").GetByText("Remove code").ClickAsync();
             await Expect(total).ToHaveTextAsync("£32.50");
             await saved.Locator("summary").ClickAsync();
