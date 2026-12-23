@@ -18,9 +18,10 @@ namespace HypnoTech.Ecommerce.Frontend.Controllers
             _checkoutService = checkoutService;
         }
 
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<IActionResult> Index()
         {
-            return View(await _checkoutService.GetCheckoutAsync(HttpContext.RequestAborted));
+            return View(await _checkoutService.GetCheckoutAsync(TempData["StripeRetry"] as string, HttpContext.RequestAborted));
         }
 
         [HttpPost]
@@ -75,6 +76,11 @@ namespace HypnoTech.Ecommerce.Frontend.Controllers
         public async Task<IActionResult> StripeReturn([FromQuery(Name = "session_id")] string sessionId)
         {
             var status = await _checkoutService.GetStripeOrderStatusAsync(sessionId, HttpContext.RequestAborted);
+            if (status == "RETRY")
+            {
+                TempData["StripeRetry"] = sessionId;
+                return RedirectToAction(nameof(Index));
+            }
             return status == null ? NotFound() : View(model: status);
         }
 

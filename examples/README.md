@@ -404,7 +404,13 @@ off to save rendered HTML under each host’s local `TestEmails/` folder.
    The return page reports the current order status. If it is still waiting,
    check the CLI response and refresh. The return page cannot confirm a payment.
 
-PayPal uses the same delivery form. To show both buttons, configure the PayPal
+To test cancellation when Stripe offers PayPal, choose **Pay with Stripe**,
+select **PayPal** inside Stripe Checkout and cancel the approval. Check that
+the basket, address and delivery choice are still on the checkout form.
+Retry with unchanged details to reuse the open session and its promotion
+reservations. Payments still processing stay on the confirmation page.
+
+Direct PayPal checkout uses the same delivery form. To show both buttons, configure the PayPal
 sandbox client ID and secret, completion URL `http://localhost:5100/Checkout/Complete`,
 cancellation URL `http://localhost:5100/Checkout/Cancelled` and sandbox sales URL.
 The existing PayPal routes return HTTP 410 until sandbox checkout is configured.

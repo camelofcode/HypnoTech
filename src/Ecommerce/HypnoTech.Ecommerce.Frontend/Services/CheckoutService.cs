@@ -76,14 +76,23 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             _config = config;
         }
 
-        public async Task<CheckoutViewModel> GetCheckoutAsync(CancellationToken cancellationToken = default)
+        public Task<CheckoutViewModel> GetCheckoutAsync(CancellationToken cancellationToken = default) =>
+            GetCheckoutAsync(null, cancellationToken);
+
+        public async Task<CheckoutViewModel> GetCheckoutAsync(string retrySessionId,
+            CancellationToken cancellationToken = default)
         {
             var config = _checkoutConfiguration == null ? await _config.GetConfigAsync(cancellationToken)
                 : await _checkoutConfiguration.GetAsync(cancellationToken);
+            var stripeEnabled = _stripeService != null && CheckoutConfiguration.StripeEnabled(config?.Stripe);
+            var retry = stripeEnabled && _pending?.IsSession(retrySessionId) == true
+                ? await _pending.GetOrderAsync(cancellationToken) : null;
             return new CheckoutViewModel(await _countryRepository.GetCountriesAsync(cancellationToken))
             {
                 PaypalEnabled = CheckoutConfiguration.PaypalEnabled(config?.Paypal),
-                StripeEnabled = _stripeService != null && CheckoutConfiguration.StripeEnabled(config?.Stripe)
+                StripeEnabled = stripeEnabled,
+                RetryAddress = retry?.Status == "CREATED" ? retry.Address : null,
+                RetryTracked = retry?.Tracked == true
             };
         }
 
@@ -282,12 +291,21 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             {
                 return null;
             }
-            var status = (await _orderRepository.GetOrderAsync(sessionId, cancellationToken))?.Status;
-            if (status != "CREATED")
+            var order = await _orderRepository.GetOrderAsync(sessionId, cancellationToken);
+            if (order?.Status != "CREATED")
             {
                 _pending?.Forget(sessionId);
             }
-            return status;
+            else if (_pending?.IsSession(sessionId) == true)
+            {
+                var stripe = (await _checkoutConfiguration.GetAsync(cancellationToken)).Stripe;
+                if (CheckoutConfiguration.StripeEnabled(stripe) &&
+                    await _stripeService.CanRetryPaymentAsync(order, stripe, cancellationToken))
+                {
+                    return "RETRY";
+                }
+            }
+            return order?.Status;
         }
 
         public async Task<PaypalExecuteResponse> CompleteAsync(

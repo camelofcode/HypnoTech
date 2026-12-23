@@ -9,6 +9,8 @@ namespace HypnoTech.Ecommerce.Frontend.Services.Interfaces
     public interface ICheckoutService
     {
         Task<CheckoutViewModel> GetCheckoutAsync(CancellationToken cancellationToken = default);
+        Task<CheckoutViewModel> GetCheckoutAsync(string retrySessionId, CancellationToken cancellationToken = default) =>
+            GetCheckoutAsync(cancellationToken);
         Task<CheckoutDetails> GetCheckoutDetailsAsync(CheckoutSummary summary, CancellationToken cancellationToken = default);
         Task<PaypalCreateResponse> PayAsync(CheckoutSummary summary, PostageAddress address, CancellationToken cancellationToken = default);
         Task<StripeCreateResponse> PayWithStripeAsync(CheckoutSummary summary, PostageAddress address,

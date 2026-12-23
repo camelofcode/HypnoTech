@@ -69,6 +69,7 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
         var firstSession = false;
         var rejectExpiry = false;
         var sessionStatus = "open";
+        var intentStatus = "requires_payment_method";
         var sessionCalls = new ConcurrentQueue<string>();
         await using var paypal = await PayPalServiceTests.PayPalApiStub.StartAsync();
         await using var api = await StartApiAsync(async context =>
@@ -107,6 +108,8 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
                 mode = "payment",
                 status = expire ? "expired" : sessionStatus,
                 payment_status = "unpaid",
+                payment_intent = context.Request.Query.Any(p => p.Key.StartsWith("expand") && p.Value.Contains("payment_intent"))
+                    ? new { id = "pi_previous", @object = "payment_intent", status = intentStatus } : null,
                 amount_total = totalPence,
                 currency = "gbp",
                 client_secret = "cs_test_previous_secret"
@@ -352,6 +355,13 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
                     Assert.Contains("cs_test_previous_secret", await first.Content.ReadAsStringAsync(token));
                     firstSession = false;
                     await CheckUsesAsync(1, 0);
+                    const string previousReturn = "/Checkout/StripeReturn?session_id=cs_test_previous";
+                    using var externalReturn = new HttpRequestMessage(HttpMethod.Get, previousReturn);
+                    externalReturn.Headers.Add("Sec-Fetch-Site", "cross-site");
+                    using var landing = await client.SendAsync(externalReturn, token);
+                    var landingHtml = await landing.Content.ReadAsStringAsync(token);
+                    Assert.Contains("window.location.replace", landingHtml);
+                    Assert.DoesNotContain("2 Test Street", landingHtml);
                     Assert.Contains("total has changed", await (await PayAsync()).Content.ReadAsStringAsync(token));
                     Assert.Empty(sessionCalls);
                     UsePendingSession(first);
@@ -359,6 +369,39 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
                     using var pricing = JsonDocument.Parse(await quote.Content.ReadAsStringAsync(token));
                     Assert.Equal(total, pricing.RootElement.GetProperty("total").GetDecimal());
                     Assert.Empty(sessionCalls);
+
+                    // Cancelling PayPal in Stripe leaves the session open for the original buyer.
+                    using var browser = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+                    {
+                        BaseAddress = client.BaseAddress
+                    };
+                    var cookies = client.DefaultRequestHeaders.GetValues("Cookie").Single();
+                    browser.DefaultRequestHeaders.Add("Cookie", cookies);
+                    intentStatus = "processing";
+                    var waiting = await browser.GetStringAsync(previousReturn, token);
+                    Assert.Contains("Waiting for payment", waiting);
+                    Assert.DoesNotContain("window.location.replace", waiting);
+                    sessionStatus = "complete";
+                    intentStatus = "requires_payment_method";
+                    Assert.Contains("Waiting for payment", await browser.GetStringAsync(previousReturn, token));
+                    sessionStatus = "open";
+                    using var retry = await browser.GetAsync(previousReturn, token);
+                    Assert.Equal(HttpStatusCode.Redirect, retry.StatusCode);
+                    Assert.Equal("/Checkout", retry.Headers.Location.OriginalString);
+                    var tempData = retry.Headers.GetValues("Set-Cookie").Single(c => c.Contains("TempData")).Split(';')[0];
+                    browser.DefaultRequestHeaders.Remove("Cookie");
+                    browser.DefaultRequestHeaders.Add("Cookie", $"{cookies}; {tempData}");
+                    using var review = await browser.GetAsync(retry.Headers.Location, token);
+                    var retryHtml = await review.Content.ReadAsStringAsync(token);
+                    Assert.Contains("Payment wasn’t completed", retryHtml);
+                    Assert.Contains("2 Test Street", retryHtml);
+                    Assert.Contains("\"tracked\":true", retryHtml);
+                    Assert.DoesNotContain("cs_test_previous", retryHtml);
+                    Assert.True(review.Headers.CacheControl?.NoStore);
+                    Assert.Equal("CREATED", (await orders.GetOrderAsync("cs_test_previous", token)).Status);
+                    await CheckUsesAsync(1, 0);
+                    Assert.Equal(["GET", "GET", "GET"], sessionCalls);
+                    sessionCalls.Clear();
                     Assert.Contains("cs_test_previous_secret", await (await PayAsync()).Content.ReadAsStringAsync(token));
                     Assert.Equal(["GET"], sessionCalls);
                     await CheckUsesAsync(1, 0);
@@ -626,6 +669,9 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
         var service = new LocalStripe(null, new ConfigurationBuilder().Build(), BaseUrl(api));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.CreatePaymentAsync(
             new CheckoutDetails(false), new PostageAddress(), Settings(), new System.Threading.CancellationToken(true)));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.CanRetryPaymentAsync(
+            new HypnoTech.Ecommerce.Models.Order { PaymentId = "cs_test_previous" }, Settings(),
+            new System.Threading.CancellationToken(true)));
         Assert.Equal(0, calls);
     }
 

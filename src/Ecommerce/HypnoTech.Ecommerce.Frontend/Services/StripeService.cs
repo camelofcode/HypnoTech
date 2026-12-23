@@ -107,6 +107,29 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             });
         }
 
+        private static bool MatchesOrder(Session session, Order order, StripeConfig config) =>
+            session?.Id == order.PaymentId && session.Mode == "payment" &&
+            session.Livemode == config.IsProduction && session.Currency == Currency(config) &&
+            session.AmountTotal == MinorUnits(order.Total);
+
+        public async Task<bool> CanRetryPaymentAsync(Order order, StripeConfig config,
+            CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                // Cancelling an external approval can leave the Checkout Session open.
+                var session = await BuildClient(config).V1.Checkout.Sessions.GetAsync(order.PaymentId,
+                    new SessionGetOptions { Expand = ["payment_intent"] }, cancellationToken: cancellationToken);
+                return MatchesOrder(session, order, config) && session.Status == "open" &&
+                    session.PaymentStatus == "unpaid" && session.PaymentIntent?.Status == "requires_payment_method";
+            }
+            catch (Exception ex) when (ex is StripeException or HttpRequestException or Newtonsoft.Json.JsonException ||
+                ex is OperationCanceledException && !cancellationToken.IsCancellationRequested)
+            {
+                return false;
+            }
+        }
+
         public async Task<StripeCreateResponse> ResumePaymentAsync(Order order, bool unchanged,
             StripeConfig config, CancellationToken cancellationToken = default)
         {
@@ -115,9 +138,7 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             try
             {
                 var session = await sessions.GetAsync(order.PaymentId, cancellationToken: cancellationToken);
-                if (session?.Id != order.PaymentId || session.Mode != "payment" ||
-                    session.Livemode != config.IsProduction || session.Currency != Currency(config) ||
-                    session.AmountTotal != MinorUnits(order.Total))
+                if (!MatchesOrder(session, order, config))
                 {
                     return StripeCreateResponse.Invalid(unavailable);
                 }

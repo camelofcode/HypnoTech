@@ -6,6 +6,10 @@
 <header class="page-header">
     <span class="eyebrow">@(paymentsEnabled ? "Sandbox checkout" : "Calculation-only checkout")</span>
     <h1>Review delivery</h1>
+    @if (Model.RetryAddress != null)
+    {
+        <p role="status">Payment wasn’t completed. Check your delivery details and try again or choose another payment method.</p>
+    }
     @if (paymentsEnabled)
     {
         <p>Use test payment details and a fictional address. No money will be taken and nothing will be shipped.</p>

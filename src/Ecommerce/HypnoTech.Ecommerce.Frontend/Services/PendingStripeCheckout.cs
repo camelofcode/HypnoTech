@@ -81,6 +81,8 @@ namespace HypnoTech.Ecommerce.Frontend.Services
 
         internal bool Matches(string fingerprint) => _state?.Fingerprint == fingerprint;
 
+        internal bool IsSession(string sessionId) => _state != null && _state.SessionId == sessionId;
+
         internal void Remember(string sessionId, string fingerprint, string[] promotionIds)
         {
             var state = new State(sessionId, fingerprint, promotionIds);
@@ -90,7 +92,7 @@ namespace HypnoTech.Ecommerce.Frontend.Services
 
         internal void Forget(string sessionId)
         {
-            if (_state?.SessionId == sessionId)
+            if (IsSession(sessionId))
             {
                 _context.Response.Cookies.Delete(Cookie);
             }

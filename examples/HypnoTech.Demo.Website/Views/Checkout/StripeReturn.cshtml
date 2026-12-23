@@ -28,4 +28,9 @@
     {
         <script>events.trigger("cart:clear");</script>
     }
+    else if (Model == "CREATED" && Context.Request.Headers["Sec-Fetch-Site"] == "cross-site")
+    {
+        // An external redirect omits the Strict checkout cookie. Check once from this site.
+        <script>window.location.replace(window.location.href);</script>
+    }
 }

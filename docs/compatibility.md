@@ -127,6 +127,15 @@ No migration is needed for session reuse. Custom `IStripeService` implementation
 can implement `ResumePaymentAsync` to resume an unchanged payment or confirm
 expiry before replacement. The default method declines the restart.
 
+When a customer cancels an external approval, `StripeReturn` redirects back
+to checkout if the browser cookie matches and Stripe confirms the payment
+can be retried. The checkout tag helper restores the address and delivery
+choice. With Strict cookies, include the [example return view’s same-site
+check](../examples/HypnoTech.Demo.Website/Views/Checkout/StripeReturn.cshtml)
+so the browser sends the cookie after an external redirect. Custom
+`IStripeService` implementations can implement `CanRetryPaymentAsync` to
+enable this redirect. The default keeps the waiting page.
+
 Payment secrets remain in the configuration database. The initial page and
 CMS JSON downloads omit their values. An administrator with the `config` role
 can use **Reveal** to fetch one stored secret at a time. Keep a separate secure
