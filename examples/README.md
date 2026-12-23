@@ -226,6 +226,27 @@ checks quantity and spend thresholds. If the total changes after the
 delivery quote, checkout refreshes the prices and asks the buyer to
 review them before starting either payment method.
 
+### Preview a basket
+
+In the promotion editor, choose **Preview basket** before saving. The preview
+treats the offer as active now, even if disabled or scheduled. It enters the
+offer’s code if supplied and replaces the saved version of the same offer.
+Other current offers still compete for the best price. The preview uses the
+shop catalogue and existing usage counts. It leaves the promotion, customer
+basket and remaining uses unchanged.
+
+Try the discovery offer above with no other discounts running.
+
+1. Add an Amber risograph (£14). A second print brings the subtotal to £28.
+   Use **−** to return to one print.
+2. Add **Listening room field notes**. The pair costs £17.25 before delivery.
+3. Use **+** on the notes. One copy stays at £3.25 and the second costs £6.50,
+   bringing the subtotal to £23.75.
+4. Remove the print with **−**. Both copies return to full price (£13 total).
+
+The subtotal updates as you edit the offer. **Clear basket** removes the
+preview items and keeps your edits.
+
 ### Try a discount code
 
 Enable the `THANKYOU5` promotion above. Add an Amber print, type `thankyou5`

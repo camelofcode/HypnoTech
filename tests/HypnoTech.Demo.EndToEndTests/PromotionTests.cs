@@ -9,6 +9,63 @@ namespace HypnoTech.Demo.EndToEndTests;
 public sealed class PromotionTests(DemoEndToEndFixture fixture) : DemoPageTest(fixture)
 {
     [Fact]
+    public Task A_disabled_draft_can_be_previewed_and_repriced_on_mobile_without_saving() =>
+        RunJourneyAsync(nameof(A_disabled_draft_can_be_previewed_and_repriced_on_mobile_without_saving), async page =>
+        {
+            await LoginAsync(page);
+            await page.GotoAsync($"{Fixture.AdminUrl}/Settings/Promotions");
+            var add = page.Locator("details").Filter(new() { HasText = "Add Promotion" });
+            await add.Locator("summary").ClickAsync();
+            await add.GetByLabel("Promotion name").FillAsync("Try a pair");
+            await add.GetByLabel("Offer type").SelectOptionAsync("BuyXGetY");
+            await add.GetByLabel("Promotion code").FillAsync("NOTES");
+            await add.GetByLabel("Discount value").FillAsync("50");
+            await add.GetByLabel("Maximum uses per order").FillAsync("1");
+            await add.GetByLabel("Qualifying items").SelectOptionAsync("selected");
+            await add.Locator(".qualifying-products").GetByLabel("Lantern House risograph · Amber").CheckAsync();
+            await add.GetByRole(AriaRole.Button, new() { Name = "Preview basket" }).ClickAsync();
+            var preview = add.Locator(".promotion-preview");
+            var subtotal = preview.Locator(".preview-subtotal");
+            async Task AddAsync(string name)
+            {
+                await preview.GetByLabel("Basket item").SelectOptionAsync(new SelectOptionValue { Label = name });
+                await preview.GetByText("Add item", new() { Exact = true }).ClickAsync();
+            }
+
+            await AddAsync("Lantern House risograph · Amber");
+            await Expect(preview).ToContainTextAsync("Choose at least one reward item.");
+            await add.Locator(".reward-products").GetByLabel("Listening room field notes").CheckAsync();
+            await Expect(subtotal).ToHaveTextAsync("£14.00");
+            await Expect(preview).ToContainTextAsync("1 more reward item");
+            var print = preview.Locator(".preview-line").Filter(new() { HasText = "Amber" });
+            await print.GetByLabel("Increase quantity").ClickAsync();
+            await Expect(subtotal).ToHaveTextAsync("£28.00");
+            await print.GetByLabel("Reduce quantity").ClickAsync();
+            await Expect(subtotal).ToHaveTextAsync("£14.00");
+            await AddAsync("Listening room field notes");
+            await Expect(subtotal).ToHaveTextAsync("£17.25");
+            await Expect(preview).ToContainTextAsync("Code applied");
+            await Expect(preview).ToContainTextAsync("Try a pair");
+            await preview.Locator(".preview-line").Filter(new() { HasText = "field notes" })
+                .GetByLabel("Increase quantity").ClickAsync();
+            await Expect(subtotal).ToHaveTextAsync("£23.75");
+            await Expect(preview.Locator("s")).ToHaveCountAsync(1);
+            await add.GetByLabel("Discount value").FillAsync("100");
+            await Expect(subtotal).ToHaveTextAsync("£20.50");
+            await print.GetByLabel("Reduce quantity").ClickAsync();
+            await Expect(subtotal).ToHaveTextAsync("£13.00");
+            await Expect(preview).ToContainTextAsync("1 more qualifying item");
+            await Expect(preview.Locator("s")).ToHaveCountAsync(0);
+            Assert.True(await preview.EvaluateAsync<bool>("el => el.scrollWidth <= el.clientWidth"));
+            await preview.GetByText("Clear basket").ClickAsync();
+            await Expect(subtotal).ToHaveCountAsync(0);
+            await Expect(add.GetByLabel("Enabled")).Not.ToBeCheckedAsync();
+            await Expect(add.GetByLabel("Discount value")).ToHaveValueAsync("100");
+            await page.ReloadAsync();
+            await Expect(page.GetByText("Try a pair")).ToHaveCountAsync(0);
+        }, new ViewportSize { Width = 390, Height = 844 });
+
+    [Fact]
     public Task Promotions_save_independent_qualifiers_and_rewards_on_mobile() =>
         RunJourneyAsync(nameof(Promotions_save_independent_qualifiers_and_rewards_on_mobile), async page =>
         {
@@ -110,6 +167,21 @@ public sealed class PromotionTests(DemoEndToEndFixture fixture) : DemoPageTest(f
             await add.GetByText("Save").ClickAsync();
             var saved = page.Locator("details").Filter(new() { HasText = "Indigo weekend" });
             await Expect(saved.Locator("summary")).ToContainTextAsync("Enabled");
+            await saved.Locator("summary").ClickAsync();
+            await saved.GetByText("Preview basket").ClickAsync();
+            var preview = saved.Locator(".promotion-preview");
+            await preview.GetByLabel("Basket item").SelectOptionAsync(new SelectOptionValue { Label = "Lantern House risograph · Indigo" });
+            await preview.GetByText("Add item").ClickAsync();
+            await Expect(preview.Locator(".preview-subtotal")).ToHaveTextAsync("£11.20");
+            await saved.GetByLabel("Discount value").FillAsync("10");
+            await Expect(preview.Locator(".preview-subtotal")).ToHaveTextAsync("£12.60");
+            await saved.GetByRole(AriaRole.Button, new() { Name = "Cancel" }).ClickAsync();
+            await saved.Locator("summary").ClickAsync();
+            await Expect(saved.GetByLabel("Discount value")).ToHaveValueAsync("20");
+            await Expect(preview).ToBeHiddenAsync();
+            await saved.GetByText("Preview basket").ClickAsync();
+            await Expect(preview.Locator(".preview-line")).ToHaveCountAsync(0);
+            await saved.GetByRole(AriaRole.Button, new() { Name = "Cancel" }).ClickAsync();
 
             var shop = await page.Context.NewPageAsync();
             await shop.GotoAsync(Fixture.WebsiteUrl);
@@ -150,7 +222,7 @@ public sealed class PromotionTests(DemoEndToEndFixture fixture) : DemoPageTest(f
 
             await saved.Locator("summary").ClickAsync();
             await saved.GetByLabel("Ends").FillAsync("2020-01-02T09:00");
-            await saved.GetByText("Save").ClickAsync();
+            await saved.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
             await Expect(saved.Locator("summary")).ToContainTextAsync("Expired");
             await shop.GetByLabel("Increase quantity").ClickAsync();
             await Expect(total).ToHaveTextAsync("£32.50");

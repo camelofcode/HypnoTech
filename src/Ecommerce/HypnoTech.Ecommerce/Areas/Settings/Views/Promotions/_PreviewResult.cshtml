@@ -1,0 +1,47 @@
+@using System.Globalization
+@model HypnoTech.Ecommerce.Models.Basket.PromotionPreview
+@{
+    var basket = Model.Basket;
+    var gb = CultureInfo.GetCultureInfo("en-GB");
+}
+@if (Model.Error != null)
+{
+    <div class="alert alert-warning mt-2 mb-0" role="alert">@Model.Error</div>
+}
+else
+{
+    @foreach (var line in basket.Items)
+    {
+        <div class="preview-line border-top py-2 d-flex align-items-center flex-wrap"
+             data-merch-id="@line.Summary.MerchId" data-option-id="@line.Summary.OptionId">
+            <div class="col-12 col-md p-0 text-break">
+                @line.DisplayName
+                @if (line.PromotionName != null)
+                {
+                    <small class="d-block @(line.Discount > 0 ? "text-success" : "text-muted")">@line.PromotionName</small>
+                }
+            </div>
+            <div class="d-flex align-items-center my-1" role="group" aria-label="@line.DisplayName">
+                <button type="button" class="btn btn-sm btn-outline-dark" aria-label="Reduce quantity" data-change="-1">−</button>
+                <span class="mx-3">@line.Quantity</span>
+                <button type="button" class="btn btn-sm btn-outline-dark" aria-label="Increase quantity" data-change="1">+</button>
+            </div>
+            <div class="col-auto col-md-3 text-right ml-auto px-0">
+                @if (line.Discount > 0)
+                {
+                    <s class="text-muted mr-1">@((line.OriginalUnitPrice * line.Quantity).ToString("C", gb))</s>
+                }
+                <strong>@line.RowPrice.ToString("C", gb)</strong>
+            </div>
+        </div>
+    }
+    @if (basket.PromotionCodeMessage != null)
+    {
+        <p class="my-2">@basket.PromotionCodeMessage</p>
+    }
+    <div class="border-top pt-2">
+        <div class="d-flex justify-content-between">Before discounts <span>@basket.OriginalSubTotal.ToString("C", gb)</span></div>
+        <div class="d-flex justify-content-between">Discount <span>@basket.Discount.ToString("C", gb)</span></div>
+        <div class="d-flex justify-content-between font-weight-bold">Subtotal <span class="preview-subtotal">@basket.SubTotal.ToString("C", gb)</span></div>
+    </div>
+}

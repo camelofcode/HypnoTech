@@ -144,6 +144,11 @@ role. Add a `Promotions` entry with that role to `Cms:SettingsPages` and grant
 the role to the appropriate users. Both ecommerce persistence registrations
 provide `IPromotionRepository`. No offers are seeded.
 
+The [preview basket](../examples/README.md#preview-a-basket) posts the editor
+form and product and variant IDs to `/Settings/Promotions/Preview` with the same
+role and antiforgery checks as Save. It uses the existing catalogue and
+promotion repositories. Previewing requires no additional storage or migration.
+
 Website hosts opt in to promotions with `Ecommerce:PromotionsEnabled`.
 The default is false. With the option enabled, register the promotion
 repository and apply the relational migrations before serving requests.

@@ -147,6 +147,65 @@ public abstract class EcommerceRepositoryProviderContractTests
     }
 
     [Fact]
+    public async Task A_preview_prices_the_draft_in_place_of_its_saved_offer_without_writing_or_reserving()
+    {
+        await ForEachContextAsync(async context =>
+        {
+            var token = TestContext.Current.CancellationToken;
+            await SeedCatalogueAsync(context);
+            var merch = context.MerchRepository;
+            var print = await merch.GetMerchItemAsync("synthetic-print", token);
+            var repository = context.PromotionRepository;
+            var offer = LimitedOffer("Prints");
+            offer.DiscountAmount = 50m;
+            Assert.Null(await repository.SavePromotionAsync(offer, token));
+            var sale = new Promotion
+            {
+                Name = "Weekend", Enabled = true, DiscountAmount = 10m,
+                QualifyingProducts = [new() { WholeShop = true }]
+            };
+            Assert.Null(await repository.SavePromotionAsync(sale, token));
+            var draft = new Promotion
+            {
+                Id = offer.Id, Name = "Draft", Code = "PRINT", DiscountAmount = 25m,
+                StartsAt = DateTimeOffset.UtcNow.AddDays(1), MaximumTotalUses = 1,
+                QualifyingProducts = [new() { MerchId = print.Id }]
+            };
+            List<BasketItemSummary> items = [new() { MerchId = print.Id }];
+            var preview = await repository.PreviewAsync(merch, draft, items, token);
+            Assert.Null(preview.Error);
+            Assert.False(draft.Enabled);
+            Assert.NotNull(draft.StartsAt);
+            Assert.Equal(10.50m, preview.Basket.SubTotal);
+            Assert.Equal("PRINT", preview.Basket.AppliedPromotionCode);
+            var stored = (await repository.GetPromotionsAsync(token)).Single(p => p.Id == offer.Id);
+            Assert.Equal("Prints", stored.Name);
+            Assert.Equal(50m, stored.DiscountAmount);
+            Assert.Equal(1, stored.RemainingUses);
+
+            draft.DiscountAmount = 5m;
+            var cheaper = await repository.PreviewAsync(merch, draft, items, token);
+            Assert.Equal(12.60m, cheaper.Basket.SubTotal);
+            Assert.Contains("automatic", cheaper.Basket.PromotionCodeMessage);
+            var orders = Assert.IsAssignableFrom<IPromotionOrderRepository>(context.OrderRepository);
+            Assert.True(await orders.TryReservePromotionsAsync("other-checkout", [offer.Id], token));
+            draft.DiscountAmount = 25m;
+            var held = await repository.PreviewAsync(merch, draft, items, token);
+            Assert.Contains("reserved", held.Basket.PromotionCodeMessage);
+            Assert.Equal(12.60m, held.Basket.SubTotal);
+            Assert.Equal(1, (await repository.GetPromotionsAsync(token)).Single(p => p.Id == offer.Id).ReservedUses);
+
+            var missing = await repository.PreviewAsync(merch, draft, [new() { MerchId = "gone" }], token);
+            Assert.NotNull(missing.Error);
+            Assert.Null(missing.Basket);
+            using var cancelled = new CancellationTokenSource();
+            cancelled.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                repository.PreviewAsync(merch, draft, items, cancelled.Token));
+        });
+    }
+
+    [Fact]
     public async Task Promotions_reject_invalid_rules_before_writing()
     {
         await ForEachContextAsync(async context =>

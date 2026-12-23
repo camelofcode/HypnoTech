@@ -28,11 +28,12 @@ namespace HypnoTech.Ecommerce.Areas.Settings.Models
             }
             foreach (var product in catalogue.OrderBy(p => p.Name))
             {
-                choices.Add(new("Products and variants", product.Name, new() { MerchId = product.Id }));
+                choices.Add(new("Products and variants", product.Name, new() { MerchId = product.Id })
+                    { IsBasketItem = product.Options is not { Count: > 0 } });
                 foreach (var option in product.Options ?? [])
                 {
                     choices.Add(new("Products and variants", $"{product.Name} · {option.Name}",
-                        new() { MerchId = product.Id, OptionId = option.Id }));
+                        new() { MerchId = product.Id, OptionId = option.Id }) { IsBasketItem = true });
                 }
             }
             return choices;
@@ -41,6 +42,8 @@ namespace HypnoTech.Ecommerce.Areas.Settings.Models
 
     public record PromotionChoice(string Group, string Label, PromotionProductSelection Selection)
     {
+        public bool IsBasketItem { get; init; }
+
         public bool IsSelected(List<PromotionProductSelection> selections) =>
             selections.Any(item => item.Category == Selection.Category && item.SubCategory == Selection.SubCategory &&
                 item.FormatId == Selection.FormatId && item.MerchId == Selection.MerchId && item.OptionId == Selection.OptionId);

@@ -55,6 +55,30 @@
     }
 </div>
 
+<template id="preview-template">
+    <p>Try this offer as if it were active now. The basket uses its code, if set, and checks other current offers.
+        Previewing won’t save changes or reserve a use.</p>
+    <div class="form-row align-items-end">
+        <div class="col-sm mb-2">
+            <label class="d-block font-weight-bold mb-0">Basket item
+                <select class="form-control mt-2">
+                    @foreach (var item in Model.Choices.Where(choice => choice.IsBasketItem))
+                    {
+                        <option data-merch-id="@item.Selection.MerchId" data-option-id="@item.Selection.OptionId">@item.Label</option>
+                    }
+                </select>
+            </label>
+        </div>
+        <div class="col-auto mb-2">
+            <button class="btn btn-dark preview-add" type="button">Add item</button>
+        </div>
+        <div class="col-auto mb-2">
+            <button class="btn btn-link text-dark preview-clear" type="button" hidden>Clear basket</button>
+        </div>
+    </div>
+    <div class="preview-result" aria-live="polite"></div>
+</template>
+
 <div class="modal fade" id="deleteModal" tabindex="-1" role="dialog" aria-labelledby="deleteModalLabel" aria-hidden="true">
     <div class="modal-dialog" role="document">
         <div class="modal-content">

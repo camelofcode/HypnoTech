@@ -5,6 +5,96 @@
         document.querySelector('#remove-form input[name=id]').value = button.dataset.id;
     });
 
+    function setupPreview(form) {
+        const toggle = form.querySelector('.preview-toggle');
+        const panel = form.querySelector('.promotion-preview');
+        const items = [];
+        let timer, request;
+
+        function reprice(delay = 0) {
+            clearTimeout(timer);
+            request?.abort();
+            if (panel.hidden) return;
+
+            const result = panel.querySelector('.preview-result');
+            if (!result) return;
+            panel.querySelector('.preview-clear').hidden = !items.length;
+            if (!items.length) {
+                result.replaceChildren();
+                return;
+            }
+
+            timer = setTimeout(function () {
+                const data = new FormData(form);
+                items.forEach(function (item, index) {
+                    data.append('items[' + index + '].MerchId', item.merchId);
+                    if (item.optionId) data.append('items[' + index + '].OptionId', item.optionId);
+                });
+                request = $.ajax({
+                    url: '/Settings/Promotions/Preview', method: 'POST', data: data,
+                    processData: false, contentType: false, dataType: 'html'
+                }).done(function (html) {
+                    const controls = result.querySelectorAll('[data-change]');
+                    const focus = Array.from(controls).indexOf(document.activeElement);
+                    result.innerHTML = html;
+                    if (focus >= 0) {
+                        const next = result.querySelectorAll('[data-change]')[focus];
+                        (next || panel.querySelector('select')).focus({ preventScroll: true });
+                    }
+                }).fail(function (_, status) {
+                    if (status !== 'abort') result.textContent = 'Could not update the preview. Please try again.';
+                });
+            }, delay);
+        }
+
+        function openBasket() {
+            panel.append(document.getElementById('preview-template').content.cloneNode(true));
+            const select = panel.querySelector('select');
+            const add = panel.querySelector('.preview-add');
+            if (!select.options.length) {
+                panel.textContent = 'Add a product to the shop to preview an offer.';
+                return;
+            }
+            add.addEventListener('click', function () {
+                items.push({ ...select.selectedOptions[0].dataset });
+                reprice();
+            });
+            panel.querySelector('.preview-clear').addEventListener('click', function () {
+                items.length = 0;
+                reprice();
+                select.focus();
+            });
+            panel.addEventListener('click', function (event) {
+                const button = event.target.closest('[data-change]');
+                if (!button) return;
+                const line = button.closest('.preview-line').dataset;
+                if (button.dataset.change === '1') {
+                    items.push({ ...line });
+                } else {
+                    const index = items.findIndex(item => item.merchId === line.merchId && item.optionId === line.optionId);
+                    if (index >= 0) items.splice(index, 1);
+                }
+                reprice();
+            });
+        }
+
+        function showBasket(open) {
+            if (open && !panel.hasChildNodes()) openBasket();
+            panel.hidden = !open;
+            toggle.setAttribute('aria-expanded', String(open));
+            reprice();
+        }
+
+        toggle.addEventListener('click', () => showBasket(panel.hidden));
+        form.addEventListener('input', function (event) {
+            if (!panel.hidden && !panel.contains(event.target)) reprice(200);
+        });
+        form.addEventListener('reset', function () {
+            items.length = 0;
+            showBasket(false);
+        });
+    }
+
     document.querySelectorAll('.promotion-form').forEach(function (form) {
         const fields = form.elements;
         const rewards = form.querySelector('.reward-products');
@@ -68,6 +158,7 @@
             setTimeout(refresh, 0);
         });
         refresh();
+        setupPreview(form);
         form.querySelector('[role=alert]')?.focus();
     });
 </script>

@@ -55,6 +55,8 @@ namespace HypnoTech.Ecommerce.Models
 
         public int RedeemedUses { get; set; }
 
+        public Promotion CopyForPreview() => (Promotion)MemberwiseClone();
+
         public int? RemainingUses => MaximumTotalUses is int limit
             ? Math.Max(0, limit - RedeemedUses - ReservedUses) : null;
     }

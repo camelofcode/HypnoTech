@@ -1,8 +1,10 @@
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using HypnoTech.Common.Security;
 using HypnoTech.Ecommerce.Areas.Settings.Models;
 using HypnoTech.Ecommerce.Dal.Repositories;
 using HypnoTech.Ecommerce.Models;
+using HypnoTech.Ecommerce.Models.Basket;
 using Microsoft.AspNetCore.Mvc;
 using Vereyon.Web;
 
@@ -12,6 +14,7 @@ namespace HypnoTech.Ecommerce.Areas.Settings.Controllers
     [RoleAuthorize("promotions")]
     public class PromotionsController : Controller
     {
+        private const string InvalidFields = "Check the dates, amounts and quantities.";
         private readonly IPromotionRepository _repository;
         private readonly IMerchRepository _merch;
         private readonly IFlashMessage _flashMessage;
@@ -31,7 +34,7 @@ namespace HypnoTech.Ecommerce.Areas.Settings.Controllers
         {
             var error = ModelState.IsValid
                 ? await _repository.SavePromotionAsync(promotion, HttpContext.RequestAborted)
-                : "Check the dates, amounts and quantities.";
+                : InvalidFields;
             if (error != null)
             {
                 return await ShowPromotionsAsync(promotion, error);
@@ -39,6 +42,16 @@ namespace HypnoTech.Ecommerce.Areas.Settings.Controllers
 
             _flashMessage.Confirmation($"Promotion '{promotion.Name}' saved.");
             return RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Preview(Promotion promotion, List<BasketItemSummary> items)
+        {
+            var preview = ModelState.IsValid
+                ? await _repository.PreviewAsync(_merch, promotion, items, HttpContext.RequestAborted)
+                : new PromotionPreview { Error = InvalidFields };
+            return PartialView("_PreviewResult", preview);
         }
 
         [HttpPost]
