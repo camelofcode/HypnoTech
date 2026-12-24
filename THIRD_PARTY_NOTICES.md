@@ -60,7 +60,7 @@ versions, integrity hashes, sources, and declared licences are recorded in
 | `browserslist` | 4.29.1 | MIT | Browser target selection |
 | `lightningcss` | 1.33.0 | MPL-2.0 | CSS transformation/minification |
 | `sass` | 1.105.0 | MIT | CMS SCSS compilation |
-| `terser` | 5.51.2 | BSD-2-Clause | JavaScript minification |
+| `terser` | 5.51.4 | BSD-2-Clause | JavaScript minification |
 
 Resolved transitive packages group as follows (platform variants have the same version
 and licence as their parent):
@@ -78,7 +78,7 @@ and licence as their parent):
 - ISC: `electron-to-chromium` 1.5.439 and `picocolors` 1.1.1.
 - MPL-2.0: `lightningcss` 1.33.0 and its platform packages.
 - BSD-3-Clause: `source-map` 0.6.1 and `source-map-js` 1.2.1.
-- BSD-2-Clause: `terser` 5.51.2.
+- BSD-2-Clause: `terser` 5.51.4.
 
 ## NuGet dependencies
 
