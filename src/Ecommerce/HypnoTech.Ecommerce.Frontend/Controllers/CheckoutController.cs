@@ -75,13 +75,15 @@ namespace HypnoTech.Ecommerce.Frontend.Controllers
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<IActionResult> StripeReturn([FromQuery(Name = "session_id")] string sessionId)
         {
-            var status = await _checkoutService.GetStripeOrderStatusAsync(sessionId, HttpContext.RequestAborted);
-            if (status == "RETRY")
+            var result = await _checkoutService.GetStripeReturnAsync(sessionId, HttpContext.RequestAborted);
+            if (result.Status == "RETRY")
             {
                 TempData["StripeRetry"] = sessionId;
                 return RedirectToAction(nameof(Index));
             }
-            return status == null ? NotFound() : View(model: status);
+            // Existing host views use the status string as their model.
+            ViewData[nameof(Order)] = result.Order;
+            return result.Status == null ? NotFound() : View(model: result.Status);
         }
 
         public async Task<IActionResult> Complete(string payerId, string paymentId)

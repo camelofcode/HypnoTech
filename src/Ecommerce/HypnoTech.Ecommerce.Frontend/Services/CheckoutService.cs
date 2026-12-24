@@ -285,27 +285,40 @@ namespace HypnoTech.Ecommerce.Frontend.Services
         }
 
         public async Task<string> GetStripeOrderStatusAsync(
+            string sessionId, CancellationToken cancellationToken = default) =>
+            (await GetStripeReturnAsync(sessionId, cancellationToken)).Status;
+
+        public async Task<StripeReturnResponse> GetStripeReturnAsync(
             string sessionId, CancellationToken cancellationToken = default)
         {
             if (sessionId?.StartsWith("cs_", StringComparison.Ordinal) != true)
             {
-                return null;
+                return new(null);
             }
             var order = await _orderRepository.GetOrderAsync(sessionId, cancellationToken);
-            if (order?.Status != "CREATED")
+            if (_pending?.IsSession(sessionId) != true)
             {
-                _pending?.Forget(sessionId);
+                return new(order?.Status);
             }
-            else if (_pending?.IsSession(sessionId) == true)
+            if (order?.Status is "COMPLETE" or "SHIPPED")
+            {
+                _pending.Confirm(sessionId);
+                return new(order.Status, order);
+            }
+            if (order?.Status == "CREATED")
             {
                 var stripe = (await _checkoutConfiguration.GetAsync(cancellationToken)).Stripe;
                 if (CheckoutConfiguration.StripeEnabled(stripe) &&
                     await _stripeService.CanRetryPaymentAsync(order, stripe, cancellationToken))
                 {
-                    return "RETRY";
+                    return new("RETRY");
                 }
             }
-            return order?.Status;
+            else
+            {
+                _pending.Forget(sessionId);
+            }
+            return new(order?.Status);
         }
 
         public async Task<PaypalExecuteResponse> CompleteAsync(

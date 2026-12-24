@@ -20,6 +20,9 @@ namespace HypnoTech.Ecommerce.Frontend.Services.Interfaces
             CancellationToken cancellationToken = default) => Task.FromResult(false);
         Task<string> GetStripeOrderStatusAsync(string sessionId,
             CancellationToken cancellationToken = default) => Task.FromResult<string>(null);
+        async Task<StripeReturnResponse> GetStripeReturnAsync(string sessionId,
+            CancellationToken cancellationToken = default) =>
+            new(await GetStripeOrderStatusAsync(sessionId, cancellationToken));
         Task<PaypalExecuteResponse> CompleteAsync(string paymentId, string payerId, CancellationToken cancellationToken = default);
         Task CancelAsync(string paymentId, CancellationToken cancellationToken = default);
     }

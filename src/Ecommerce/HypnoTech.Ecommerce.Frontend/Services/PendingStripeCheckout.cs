@@ -42,7 +42,7 @@ namespace HypnoTech.Ecommerce.Frontend.Services
         }
 
         internal Task<Order> GetOrderAsync(CancellationToken cancellationToken) =>
-            _order ??= _state == null ? Task.FromResult<Order>(null)
+            _order ??= _state?.Fingerprint == null ? Task.FromResult<Order>(null)
                 : _orders.GetOrderAsync(_state.SessionId, cancellationToken);
 
         internal async Task<string[]> GetReservedPromotionsAsync(CancellationToken cancellationToken)
@@ -88,6 +88,15 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             var state = new State(sessionId, fingerprint, promotionIds);
             _context?.Response.Cookies.Append(Cookie, _protector.Protect(JsonSerializer.Serialize(state)),
                 new CookieOptions { HttpOnly = true, Secure = true, SameSite = SameSiteMode.Lax, IsEssential = true });
+        }
+
+        // Keep receipt access on refresh without treating a new, identical basket as a retry.
+        internal void Confirm(string sessionId)
+        {
+            if (IsSession(sessionId) && _state.Fingerprint != null)
+            {
+                Remember(sessionId, null, []);
+            }
         }
 
         internal void Forget(string sessionId)

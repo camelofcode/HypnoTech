@@ -137,6 +137,15 @@ so the browser sends the cookie after an external redirect. Custom
 `IStripeService` implementations can implement `CanRetryPaymentAsync` to
 enable this redirect. The default keeps the waiting page.
 
+The Stripe return view still receives the status string. For a completed or
+shipped order, the built-in service also supplies the saved order in
+`ViewData[nameof(Order)]` when the protected checkout cookie matches. Show
+personal details only from this optional value. Opening the return URL in
+another browser shows the status alone. The same browser can refresh the
+receipt until it starts another checkout or loses the session cookie.
+As with retries, check once on a same-site request if an external payment
+redirect omitted the Strict cookie. Only the webhook fulfils orders.
+
 Payment secrets remain in the configuration database. The initial page and
 CMS JSON downloads omit their values. An administrator with the `config` role
 can use **Reveal** to fetch one stored secret at a time. Keep a separate secure

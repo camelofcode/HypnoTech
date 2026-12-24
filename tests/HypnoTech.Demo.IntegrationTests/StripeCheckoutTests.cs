@@ -502,7 +502,10 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             profile.UnitedKingdom.TrackingSurcharge = 9m;
             await profiles.UpdateProfileAsync(profile, token);
             const string returnUrl = "/Checkout/StripeReturn?session_id=" + SessionId;
-            Assert.Contains("Waiting for payment", await client.GetStringAsync(returnUrl, token));
+            var pending = await client.GetStringAsync(returnUrl, token);
+            Assert.Contains("Waiting for payment", pending);
+            Assert.DoesNotContain("1 Test Street", pending);
+            Assert.DoesNotContain("buyer@example.test", pending);
 
             Assert.Equal(HttpStatusCode.BadRequest, await NotifyAsync(client, totalPence, secret: "wrong"));
             Assert.Equal(HttpStatusCode.BadRequest, await NotifyAsync(client, 1));
@@ -558,7 +561,34 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
                 Assert.Contains("already been paid", await (await PayAsync()).Content.ReadAsStringAsync(token));
                 Assert.Single(requests);
             }
-            Assert.Contains("Payment confirmed", await client.GetStringAsync(returnUrl, token));
+            using var visitor = new HttpClient { BaseAddress = client.BaseAddress };
+            using var publicReturn = await visitor.GetAsync(returnUrl, token);
+            Assert.True(publicReturn.Headers.CacheControl.NoStore);
+            var statusOnly = await publicReturn.Content.ReadAsStringAsync(token);
+            Assert.Contains("Payment confirmed", statusOnly);
+            Assert.DoesNotContain("1 Test Street", statusOnly);
+            Assert.DoesNotContain("buyer@example.test", statusOnly);
+            Assert.DoesNotContain("pi_example", statusOnly);
+            using var external = new HttpRequestMessage(HttpMethod.Get, returnUrl);
+            external.Headers.Add("Sec-Fetch-Site", "cross-site");
+            using var redirect = await visitor.SendAsync(external, token);
+            var landingPage = await redirect.Content.ReadAsStringAsync(token);
+            Assert.Contains("window.location.replace", landingPage);
+            Assert.DoesNotContain("buyer@example.test", landingPage);
+            using var confirmation = await client.GetAsync(returnUrl, token);
+            var receipt = WebUtility.HtmlDecode(await confirmation.Content.ReadAsStringAsync(token));
+            Assert.Contains("Payment confirmed", receipt);
+            Assert.Contains("1 Test Street", receipt);
+            Assert.Contains("buyer@example.test", receipt);
+            Assert.Contains("pi_example", receipt);
+            Assert.Contains($"Total £{total:F2}", receipt);
+            Assert.DoesNotContain("SYNTHETIC-1", receipt);
+            Assert.DoesNotContain("cs_test_checkout_secret", receipt);
+            UsePendingSession(confirmation);
+            Assert.Contains("pi_example", await client.GetStringAsync(returnUrl, token));
+            await orders.MarkAsShippedAsync(SessionId, token);
+            Assert.Contains("pi_example", await client.GetStringAsync(returnUrl, token));
+            Assert.Equal(2, Directory.GetFiles("TestEmails").Length);
 
             if (code != null)
             {

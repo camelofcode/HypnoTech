@@ -1,7 +1,9 @@
+@using HypnoTech.Ecommerce.Models
 @model string
 @{
     ViewData["Title"] = "Sandbox checkout";
     var paid = Model is "COMPLETE" or "SHIPPED";
+    var order = ViewData[nameof(Order)] as Order;
 }
 <header class="page-header">
     <span class="eyebrow">Sandbox checkout</span>
@@ -9,6 +11,19 @@
     {
         <h1>Payment confirmed</h1>
         <p>Thank you. Your test order is complete.</p>
+        @if (order != null)
+        {
+            <p>Payment reference <strong>@order.SaleId</strong></p>
+            <p>Confirmation email <strong>@order.EmailAddress</strong></p>
+            <p>Deliver to @order.Address.Name, @order.Address.Address1, @order.Address.Town, @order.Address.PostalCode</p>
+            <ul>
+                @foreach (var item in order.Items)
+                {
+                    <li>@item.Quantity × @item.Item at @item.RowPriceDisplay each</li>
+                }
+            </ul>
+            <p>Subtotal @order.SubTotalDisplay · Delivery @order.PostageDisplay · Total @order.TotalDisplay</p>
+        }
         <a class="button button-primary" href="/">Return home</a>
     }
     else if (Model == "CANCELLED")
@@ -24,13 +39,13 @@
     }
 </header>
 @section Scripts {
-    @if (paid)
+    @if ((Model == "CREATED" || (paid && order == null)) && Context.Request.Headers["Sec-Fetch-Site"] == "cross-site")
+    {
+        // Check once with the Strict checkout cookie after an external payment redirect.
+        <script>window.location.replace(window.location.href);</script>
+    }
+    else if (paid)
     {
         <script>events.trigger("cart:clear");</script>
-    }
-    else if (Model == "CREATED" && Context.Request.Headers["Sec-Fetch-Site"] == "cross-site")
-    {
-        // An external redirect omits the Strict checkout cookie. Check once from this site.
-        <script>window.location.replace(window.location.href);</script>
     }
 }
