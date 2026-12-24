@@ -1,3 +1,4 @@
+using HypnoTech.Ecommerce.Areas.Settings.Validation;
 using HypnoTech.Ecommerce.Models;
 using HypnoTech.Ecommerce.Models.Basket;
 using Xunit;
@@ -6,6 +7,32 @@ namespace HypnoTech.Demo.IntegrationTests;
 
 public sealed class PostageTests
 {
+    [Fact]
+    public void Profile_accepts_zero_prices_and_tracking_at_no_extra_cost()
+    {
+        var profile = Profile(3.25m, 0m);
+        profile.Name = "Local parcel";
+        profile.UnitedKingdom.TrackingSurcharge = 0m;
+        profile.EuropeanUnion = new();
+        profile.RestOfWorld1 = new();
+        profile.RestOfWorld2 = new();
+        profile.RestOfWorld3 = new();
+
+        Assert.Empty(profile.Validate());
+        var details = new CheckoutDetails(true);
+        Add(details, "print", "Prints", profile);
+        Add(details, "print", "Prints", profile);
+        Assert.True(details.Tracked);
+        Assert.Equal(0m, details.TrackingSurcharge);
+        Assert.Equal(3.25m, details.Postage);
+        Assert.Equal(23.25m, details.Total);
+
+        profile.UnitedKingdom.WithOthers = -0.01m;
+        Assert.NotEmpty(profile.Validate());
+        profile.UnitedKingdom.WithOthers = 0.001m;
+        Assert.NotEmpty(profile.Validate());
+    }
+
     [Fact]
     public void Standard_postage_uses_the_current_items_rate_and_groups_by_subcategory()
     {

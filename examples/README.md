@@ -176,6 +176,8 @@ Open [Settings → Postage profiles](http://localhost:5101/Settings/PostageProfi
 and expand a profile to edit its regional rates. Tick **Offer tracked delivery**
 for a region, enter the surcharge and save. Checkout offers tracking when every
 item has a surcharge for that destination. It adds the highest surcharge once.
+Enter `0.00` to include tracking at no extra cost, or untick the box to
+disable it. First and additional item rates can also be zero.
 
 With a fresh example database, add one risograph and two copies of Listening room
 field notes. UK standard delivery is £6.00 (£3.50 + £2.00 + £0.50). Tracked

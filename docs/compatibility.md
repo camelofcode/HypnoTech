@@ -160,6 +160,11 @@ combined `Postage` and `Tracked` flag. New tracked orders also record the
 surcharge separately. Historical orders have no recorded breakdown and retain
 their original totals.
 
+From 1.2.0-rc.2, the editor accepts zero for first and additional item prices
+and tracking surcharges. A zero surcharge offers tracking at the standard
+price. A missing surcharge disables tracking. This validation change needs
+no migration from RC1. The RC1 editor cannot save profiles containing zeroes.
+
 - MongoDB omits `trackingSurcharge` when absent. No data migration is needed.
   Upgrade both hosts together. Before rolling back, back up and remove that
   field from the regions in `postageprofiles` and from `orders`.

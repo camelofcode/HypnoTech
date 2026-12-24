@@ -21,23 +21,26 @@ public sealed class PostageProfileTests(DemoEndToEndFixture fixture) : DemoPageT
             await Expect(rates).ToHaveCountAsync(5);
             foreach (var region in await rates.AllAsync())
             {
-                await region.GetByLabel("First item").FillAsync("3.25");
-                await region.GetByLabel("Additional item").FillAsync("0.75");
+                await region.GetByLabel("First item").FillAsync("0");
+                await region.GetByLabel("Additional item").FillAsync("0");
             }
+            await rates.First.GetByLabel("First item").FillAsync("3.25");
             await rates.Last.GetByLabel("Offer tracked delivery").CheckAsync();
             var surcharge = rates.Last.GetByLabel("Surcharge");
             await Expect(surcharge).ToBeVisibleAsync();
             await surcharge.FillAsync("-1");
             await add.GetByText("Save").ClickAsync();
             await Expect(surcharge).ToBeFocusedAsync();
-            await surcharge.FillAsync("1.25");
+            await surcharge.FillAsync("0");
             await add.GetByText("Save").ClickAsync();
 
             var saved = page.Locator("details").Filter(new() { HasText = "Test parcel" });
             await saved.Locator("summary").ClickAsync();
             var tracked = saved.Locator("fieldset").Last.GetByLabel("Offer tracked delivery");
             await Expect(tracked).ToBeCheckedAsync();
-            await Expect(saved.Locator("fieldset").Last.GetByLabel("Surcharge")).ToHaveValueAsync("1.25");
+            await Expect(saved.Locator("fieldset").First.GetByLabel("Additional item")).ToHaveValueAsync("0.00");
+            await Expect(saved.Locator("fieldset").Last.GetByLabel("First item")).ToHaveValueAsync("0.00");
+            await Expect(saved.Locator("fieldset").Last.GetByLabel("Surcharge")).ToHaveValueAsync("0.00");
             await tracked.UncheckAsync();
             await saved.GetByText("Cancel").ClickAsync();
             await Expect(tracked).ToBeHiddenAsync();
