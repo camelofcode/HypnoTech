@@ -257,18 +257,6 @@ function CheckoutViewModel(countries, retry) {
         events.trigger("cart:updated");
     };
 
-    events.on("cart:updated", function () {
-        if (self.stripeActive()) {
-            self.editDelivery();
-        }
-        populateCheckout();
-    });
-
-    self.countryCode.subscribe(function (country) {
-        // The delivery selector has no options until the first quote comes back.
-        populateCheckout(country && !self.showPostage() && history.state?.hypnoTechTracked);
-    });
-
     self.specialDelivery.subscribe(function (tracked) {
         if (!self.calculating() && self.trackingSurcharge() != null) {
             history.replaceState({ ...history.state, hypnoTechTracked: tracked }, "");
@@ -287,6 +275,16 @@ function CheckoutViewModel(countries, retry) {
 
     $(document).ready(function () {
         updateCookieName();
+        // Let the basket and any preselected country initialise before quoting once.
+        events.on("cart:updated", function () {
+            if (self.stripeActive()) {
+                self.editDelivery();
+            }
+            populateCheckout();
+        });
+        self.countryCode.subscribe(function (country) {
+            populateCheckout(country && !self.showPostage() && history.state?.hypnoTechTracked);
+        });
         populateCheckout(retry?.tracked);
     });
 }
