@@ -103,8 +103,9 @@ credentials. Switching modes leaves the saved values unchanged. Enter the
 publishable key, secret or restricted API key and webhook signing secret for
 the selected mode. [Lantern House](../examples/README.md#payment-settings)
 uses dummy values to test both modes. The return URL can
-include `{CHECKOUT_SESSION_ID}`. Enter the currency as a three-letter code and
-shipping destinations as comma-separated two-letter country codes. Saving settings does not contact Stripe.
+include `{CHECKOUT_SESSION_ID}`. Use `GBP` to match the basket currency.
+Checkout rejects other currencies. Enter shipping destinations as comma-separated
+two-letter country codes. Saving settings does not contact Stripe.
 The [sandbox walkthrough](../examples/README.md#try-stripe-in-the-sandbox)
 covers the local webhook listener and the shared delivery form.
 

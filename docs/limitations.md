@@ -1,7 +1,7 @@
 # Known limitations
 
-HypnoTech 1.1 is a stable public release, not a claim that every planned provider,
-platform, or payment integration is complete.
+These limits apply to the [1.2 release candidate](releases/v1.2.0-rc.1.md).
+The stable release is [1.1.3](releases/v1.1.3.md).
 
 ## Persistence
 
@@ -15,19 +15,31 @@ platform, or payment integration is complete.
 
 ## Ecommerce
 
-- The existing PayPal v1 integration is legacy code retained for compatibility.
-- Additional payment providers and a reusable mock provider remain deferred in the
-  separate ecommerce payment plan.
-- The public example is calculation-only and deliberately blocks every real payment,
-  order, email, download-code, and fulfilment side effect.
+- Lantern House calculates totals by default. Enabling
+  [sandbox checkout](../examples/README.md#try-stripe-in-the-sandbox) can create
+  orders, redeem promotions, assign download codes and generate emails. Use
+  test data and keep email delivery disabled to save messages locally. The
+  example storefront blocks live payments.
+- Embedded Stripe Checkout and direct PayPal v1 share the delivery form
+  and GBP pricing. The Stripe integration rejects other currencies.
+  Stripe decides which wallets and payment methods to offer. A direct PayPal v2
+  adapter and the proposed mock provider remain deferred.
+- Stripe can resume an unchanged checkout in the same browser. A pending order
+  can hold a limited promotion until confirmed expiry or cancellation. An
+  abandoned PayPal order can retain its reservation without a cancellation
+  callback. See [total use limits](compatibility.md#total-use-limits).
+- Fulfilment runs after payment confirmation. If it stops partway through,
+  check code assignments and emails manually. A duplicate Stripe notification
+  will not restart fulfilment.
 
 ## Platform and deployment
 
 - Linux is the supported production and required CI platform.
 - Windows and Intel macOS receive informative build/unit-test smoke coverage, but are
   not production support claims.
-- Runtime frontend assets are committed and self-hosted. Node/npm are required only to
-  regenerate or verify authored frontend changes.
+- The engine bundles are committed and self-hosted. Embedded Checkout loads
+  Stripe.js from Stripe when the buyer selects it. Node/npm are required only
+  to regenerate or verify authored frontend changes.
 - The GitHub Packages NuGet feed requires package read access. The engine can also
   be built from any published source tag.
 

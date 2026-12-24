@@ -1,6 +1,6 @@
 # HypnoTech
 
-[![CI](https://github.com/camelofcode/HypnoTech/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/camelofcode/HypnoTech/actions/workflows/ci.yml)
+[![CI](https://github.com/camelofdoom/HypnoTech/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/camelofdoom/HypnoTech/actions/workflows/ci.yml)
 
 HypnoTech is a modular ASP.NET Core engine for content-managed websites. It combines
 a convention-driven CMS with reusable Common, Ecommerce, Media, Frontend, and swappable
@@ -8,24 +8,28 @@ persistence components. It is aimed at developers building bespoke, content-heav
 an editable admin application without surrendering control of the public website's
 models, rendering, or data-access design.
 
-The engine currently provides:
+## Features
 
-- dynamic CMS controllers, forms, tables, validation, uploads, and model registration;
-- account, authentication, email, configuration, navigation, and logging components;
-- ecommerce models, administration, cart/checkout support, and the legacy PayPal path;
-- media models, administration, and frontend player support;
-- swappable repository contracts with MongoDB and driver-free EF Core implementations;
-- thin PostgreSQL and SQL Server adapters that do not pull in the unselected driver;
-- self-hosted frontend assets with reproducible npm-based bundle generation.
+- Dynamic CMS controllers, forms, tables, validation, uploads and model registration
+- Account, authentication, email, configuration, navigation and logging components
+- Ecommerce administration, promotions, tracked delivery, embedded Stripe Checkout
+  and legacy PayPal
+- Media models, administration and frontend player support
+- Swappable repository contracts with MongoDB and driver-free EF Core implementations
+- Thin PostgreSQL and SQL Server adapters that install only the selected driver
+- Self-hosted frontend assets with reproducible npm-based bundle generation
 
 ## Status
 
-Version 1.1.3 is the current stable release. The engine has an
-original runnable example, native async request and persistence paths, layered
-unit/integration/architecture coverage, and a focused Chromium/Firefox/WebKit browser
-suite. The 1.1.3 patch fixes email delivery for SMTP providers that require
-STARTTLS or a custom port. See the [upgrade notes](docs/compatibility.md#smtp-settings)
-before updating a relational host.
+[1.2.0-rc.1](docs/releases/v1.2.0-rc.1.md) is a release candidate for testing.
+Try the [Stripe sandbox checkout](examples/README.md#try-stripe-in-the-sandbox)
+and [promotion editor](examples/README.md#promotions) in Lantern House. Review
+the [database changes](docs/compatibility.md#payment-provider-configuration)
+before upgrading Admin and Website, even if you keep Stripe and promotions disabled.
+
+[1.1.3](docs/releases/v1.1.3.md) remains the stable release. It fixes email
+delivery for SMTP providers that require STARTTLS or a custom port. See the
+[upgrade notes](docs/compatibility.md#smtp-settings) before updating a relational host.
 
 Version 1.1 adds shared EF Core 10 implementations plus thin PostgreSQL and SQL Server
 adapters. Both real databases pass the inherited CMS, Common, Ecommerce, Media, and
@@ -41,7 +45,6 @@ migrations, and provider packaging, and
 [docs/limitations.md](docs/limitations.md) for intentionally unsupported or deferred
 areas. The automated gates are described in [docs/ci.md](docs/ci.md) and
 [docs/code-quality.md](docs/code-quality.md).
-Release details are in [docs/releases/v1.1.3.md](docs/releases/v1.1.3.md).
 The completed public-readiness programme is retained in the
 [documentation archive](docs/archive/public-readiness-plan.md).
 
@@ -97,9 +100,9 @@ workflow-backed authoring and verification skills under [`.agents/skills/`](.age
 capture the compatibility, async, testing, external-HTTP, and validation conventions
 used while preparing the engine for release.
 
-Publishing a GitHub Release builds the runtime libraries as public NuGet packages
-in GitHub Packages. Each package uses the version from the release tag. See the
-[NuGet feed and release instructions](docs/nuget-packaging-plan.md).
+Publishing a GitHub Release builds all runtime packages at the version in the tag.
+The 1.2 packages use the `camelofdoom` GitHub Packages feed. Existing 1.1 packages
+remain under `camelofcode`. See the [NuGet feed and release instructions](docs/nuget-packaging-plan.md).
 
 ## Repository layout
 
@@ -124,8 +127,8 @@ generated `wwwroot` bundles directly.
 
 This repository contains only the reusable engine. Private client websites and their
 content, branding, seed data, and imagery are deliberately excluded.
-Additional payment-provider work described in `ecommerce-payments-plan.md` is also
-outside the current engine scope and remains separately planned.
+The direct PayPal v2 adapter and mock provider in the original
+[payments plan](ecommerce-payments-plan.md) remain deferred.
 
 ## Security, contributions, and licensing
 

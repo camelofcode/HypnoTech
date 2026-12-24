@@ -21,7 +21,7 @@ Please do not disclose a suspected vulnerability in a public issue, discussion, 
 request, or social-media post.
 
 Use GitHub's **Security** tab to
-[privately report a vulnerability](https://github.com/camelofcode/HypnoTech/security/advisories/new).
+[privately report a vulnerability](https://github.com/camelofdoom/HypnoTech/security/advisories/new).
 Private vulnerability reporting is enabled. If that facility is unavailable, contact
 the repository owner through the maintainer profile and ask for a private reporting
 channel without including exploit details in the initial public message.

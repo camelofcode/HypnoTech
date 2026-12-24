@@ -15,6 +15,6 @@ agreement from Christopher Clayton. The terms may be tailored to the intended us
 distribution, support, and warranty requirements.
 
 To discuss commercial licensing, contact
-[Christopher Clayton through GitHub](https://github.com/camelofcode).
+[Christopher Clayton through GitHub](https://github.com/camelofdoom).
 
 This file explains the licensing route; it does not itself grant commercial rights.
