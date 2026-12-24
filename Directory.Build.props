@@ -4,7 +4,7 @@
     <Company>Christopher Clayton</Company>
     <Copyright>Copyright © 2026 Christopher Clayton</Copyright>
     <VersionPrefix>1.2.0</VersionPrefix>
-    <VersionSuffix>rc.2</VersionSuffix>
+    <VersionSuffix>rc.3</VersionSuffix>
     <RepositoryUrl>https://github.com/camelofdoom/HypnoTech</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageProjectUrl>$(RepositoryUrl)</PackageProjectUrl>

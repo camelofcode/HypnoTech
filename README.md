@@ -21,8 +21,9 @@ models, rendering, or data-access design.
 
 ## Status
 
-[1.2.0-rc.2](docs/releases/v1.2.0-rc.2.md) is a release candidate for testing.
-The postage editor now accepts zero rates, including tracking at no extra cost.
+[1.2.0-rc.3](docs/releases/v1.2.0-rc.3.md) is a release candidate for testing.
+Stripe return pages can show the buyer's saved order. Checkout requests one
+initial delivery quote, including when the shop preselects a country.
 Try the [Stripe sandbox checkout](examples/README.md#try-stripe-in-the-sandbox)
 and [promotion editor](examples/README.md#promotions) in Lantern House. Review
 the [database changes](docs/compatibility.md#payment-provider-configuration)
