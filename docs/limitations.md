@@ -1,6 +1,6 @@
 # Known limitations
 
-These limits apply to the [1.2 release candidate](releases/v1.2.0-rc.1.md).
+These limits apply to the [1.2 release candidate](releases/v1.2.0-rc.2.md).
 The stable release is [1.1.3](releases/v1.1.3.md).
 
 ## Persistence

@@ -21,7 +21,8 @@ models, rendering, or data-access design.
 
 ## Status
 
-[1.2.0-rc.1](docs/releases/v1.2.0-rc.1.md) is a release candidate for testing.
+[1.2.0-rc.2](docs/releases/v1.2.0-rc.2.md) is a release candidate for testing.
+The postage editor now accepts zero rates, including tracking at no extra cost.
 Try the [Stripe sandbox checkout](examples/README.md#try-stripe-in-the-sandbox)
 and [promotion editor](examples/README.md#promotions) in Lantern House. Review
 the [database changes](docs/compatibility.md#payment-provider-configuration)
