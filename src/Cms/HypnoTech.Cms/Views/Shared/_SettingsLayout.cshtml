@@ -24,7 +24,7 @@
                 {
                     if (User.UserHasRole(settingsPage.Role))
                     {
-                        <a href="@settingsPage.Url" class="list-group-item list-group-item-action bg-dark text-light @LinkHelper.GetActiveClass(settingsPage.Page)" data-toggle="tooltip" data-placement="right" title="Orders">@settingsPage.Text <span class="float-right"><i class="@settingsPage.Icon"></i></span></a>
+                        <a href="@settingsPage.Url" class="list-group-item list-group-item-action bg-dark text-light @LinkHelper.GetActiveClass(settingsPage.Page)" data-toggle="tooltip" data-placement="right" title="@settingsPage.Text">@settingsPage.Text <span class="float-right"><i class="@settingsPage.Icon"></i></span></a>
                     }
                 }
             }

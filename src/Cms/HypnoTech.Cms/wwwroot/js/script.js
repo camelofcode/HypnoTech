@@ -19601,8 +19601,8 @@ new a.ca;a.bb.prototype.constructor=a.bb;var b=new a.bb;0<b.Hd&&a.gc(b);a.b("jqu
 
     function addValidation(inputId, cssClass, message) {
         removeValidation(inputId);
-        var html = "<div class=\"" + cssClass + " py-2\"><small>" + message + "</small></div>";
-        $("#" + inputId).parents(".form-group").first().append(html);
+        var feedback = $("<div>").addClass(cssClass + " py-2").append($("<small>").text(message));
+        $("#" + inputId).parents(".form-group").first().append(feedback);
     }
 
     function removeValidation(inputId) {
@@ -20348,132 +20348,136 @@ function RecordTypesViewModel(data) {
 
     };
 }
-function ConfigViewModel(data, ecommerceEnabled) {
+function ConfigViewModel(data) {
     "use strict";
     var self = this;
+    var saved = { email: {}, mainSite: {}, paypal: {}, stripe: {} };
 
-    function save(setting) {
-        var saveData = {
-            config: {
-                email: {
-                    enableEmails: self.email_enableEmails(),
-                    smtpServer: self.email_smtpServer(),
-                    smtpPort: self.editing_email_smtpPort() ? self.original_email_smtpPort : self.email_smtpPort(),
-                    useStartTls: self.email_useStartTls(),
-                    mailboxUser: self.email_mailboxUser(),
-                    mailboxPassword: self.email_mailboxPassword(),
-                    sender: self.email_sender(),
-                    defaultRecipient: self.email_defaultRecipient(),
-                },
-                mainSite: {
-                    url: self.mainSite_url(),
-                    apiKey: self.mainSite_apiKey(),
-                }
-            },
-            __RequestVerificationToken: document.getElementsByName("__RequestVerificationToken")[0].value
-        };
-
-        if (ecommerceEnabled) {
-            saveData.config.paypal = {
-                apiClientId: self.paypal_apiClientId(),
-                apiClientSecret: self.paypal_apiClientSecret(),
-                apiUrl: self.paypal_apiUrl(),
-                salesUrl: self.paypal_salesUrl(),
-                paymentCompleteUrl: self.paypal_paymentCompleteUrl(),
-                paymentCancelledUrl: self.paypal_paymentCancelledUrl(),
-                isProduction: self.paypal_isProduction()
-            };
+    // Field names match the section_property bindings in the settings tabs.
+    function createSetting(field, displayName, value, secret) {
+        var [section, property] = field.split("_");
+        self[field] = ko.observable(value);
+        if (!secret) {
+            saved[section][property] = value;
         }
 
-        ajax.post("/Settings/Config/Save", saveData).done(function () {
-            messages.confirmation(setting + " Updated");
-        });
+        return function () {
+            // Only submit the edited tab, without drafts from other open editors.
+            var update = Object.assign({}, saved[section]);
+            update[property] = self[field]();
+            var config = {};
+            config[section] = update;
+
+            return ajax.post("/Settings/Config/Save", { config: config }).done(function () {
+                if (!secret) {
+                    saved[section][property] = update[property];
+                }
+                messages.confirmation(displayName + " Updated");
+            }).fail(function () {
+                messages.danger("Could not save " + displayName + ". Check the value and try again.");
+            });
+        };
     }
 
-    function createTextField(field, displayName, value, validate) {
-        self[field] = ko.observable(value);
+    function createSwitch(field, displayName, value) {
+        var save = createSetting(field, displayName, value);
+        self[field].subscribe(save);
+    }
 
-        self["editing_" + field] = ko.observable(false);
-
+    function createTextField(field, displayName, value, validate, secret) {
+        var save = createSetting(field, displayName, value || "", secret);
+        var editing = self["editing_" + field] = ko.observable(false);
+        var original;
 
         self["edit_" + field] = function () {
-            self["editing_" + field](true);
-            self["original_" + field] = self[field]();
+            original = self[field]();
+            if (secret) {
+                self["revealed_" + field]("");
+                self[field]("");
+            }
+            editing(true);
         };
 
         self["cancelEdit_" + field] = function () {
-            self[field](self["original_" + field]);
-            self["editing_" + field](false);
+            self[field](original);
+            editing(false);
         };
 
         self["save_" + field] = function () {
             if (validate && !validate(self[field]())) {
                 return;
             }
-
             if (self[field]().trim() === "") {
-                
-                self[field](self["original_" + field]);
-                self["editing_" + field](false);
+                self["cancelEdit_" + field]();
                 return;
             }
 
-            self["editing_" + field](false);
-            save(displayName);
+            save().done(function () {
+                if (secret) {
+                    self[field]("••••••••");
+                }
+                editing(false);
+            });
         };
     }
 
-    if (ecommerceEnabled) {
-        if (data.paypal === null) {
-            console.log("No paypal config exists in data store!");
-        } else {
-            createTextField("paypal_apiClientId", "Paypal Api Client Id", data.paypal.apiClientId);
-            createTextField("paypal_apiClientSecret", "Paypal Api Client Secret", data.paypal.apiClientSecret);
-            createTextField("paypal_apiUrl", "Paypal Api Url", data.paypal.apiUrl);
-            createTextField("paypal_salesUrl", "Paypal Sales Url", data.paypal.salesUrl);
-            createTextField("paypal_paymentCompleteUrl", "Paypal Payment Complete Url", data.paypal.paymentCompleteUrl);
-            createTextField("paypal_paymentCancelledUrl", "Paypal Payment Cancelled Url", data.paypal.paymentCancelledUrl);
-
-            self.paypal_isProduction = ko.observable(data.paypal.isProduction);
-            self.paypal_isProduction.subscribe(function () {
-                save("Paypal Mode");
-            });
-        }
-    }
-
-    if (data.email === null) {
-        console.log("No email config exists in data store!");
-    } else {
-        createTextField("email_smtpServer", "Email SMTP Server", data.email.smtpServer);
-        createTextField("email_smtpPort", "SMTP Port", String(data.email.smtpPort), function (port) {
-            if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
-                messages.danger("Enter an SMTP port between 1 and 65535.");
-                return false;
+    function createSecretField(field, displayName, configured) {
+        createTextField(field, displayName, configured ? "••••••••" : "", null, true);
+        var revealed = self["revealed_" + field] = ko.observable("");
+        self["toggleReveal_" + field] = function () {
+            if (revealed()) {
+                revealed("");
+                return;
             }
-            return true;
-        });
-        self.email_useStartTls = ko.observable(data.email.useStartTls);
-        self.email_useStartTls.subscribe(function () {
-            save("STARTTLS");
-        });
 
-        createTextField("email_mailboxUser", "Email Mailbox User", data.email.mailboxUser);
-        createTextField("email_mailboxPassword", "Email Mailbox Password", data.email.mailboxPassword);
-        createTextField("email_sender", "Email Sender", data.email.sender);
-        createTextField("email_defaultRecipient", "Email Default Recipient", data.email.defaultRecipient);
-
-        self.email_enableEmails = ko.observable(data.email.enableEmails);
-        self.email_enableEmails.subscribe(function () {
-            save("Emails Enabled");
-        });
+            ajax.post("/Settings/Config/Reveal", { field: field }).done(function (response) {
+                if (!self["editing_" + field]()) {
+                    revealed(response.value);
+                }
+            }).fail(function () {
+                messages.danger("Could not reveal " + displayName + ".");
+            });
+        };
     }
 
-    if (data.mainSite === null) {
-        console.log("No main site config exists in data store!");
-    } else {
-        createTextField("mainSite_url", "Main Site Url", data.mainSite.url);
-        createTextField("mainSite_apiKey", "Main Site API Key", data.mainSite.apiKey);
+    if (data.paypal) {
+        createTextField("paypal_apiClientId", "PayPal API Client ID", data.paypal.apiClientId);
+        createSecretField("paypal_apiClientSecret", "PayPal API Client Secret", data.paypal.hasApiClientSecret);
+        createTextField("paypal_apiUrl", "PayPal API URL", data.paypal.apiUrl);
+        createTextField("paypal_salesUrl", "PayPal Sales URL", data.paypal.salesUrl);
+        createTextField("paypal_paymentCompleteUrl", "PayPal Payment Complete URL", data.paypal.paymentCompleteUrl);
+        createTextField("paypal_paymentCancelledUrl", "PayPal Payment Cancelled URL", data.paypal.paymentCancelledUrl);
+        createSwitch("paypal_isProduction", "PayPal Mode", data.paypal.isProduction);
     }
+
+    if (data.stripe) {
+        createSwitch("stripe_enabled", "Stripe Enabled", data.stripe.enabled);
+        createTextField("stripe_publishableKey", "Stripe Publishable Key", data.stripe.publishableKey);
+        createSecretField("stripe_secretKey", "Stripe Secret Key", data.stripe.hasSecretKey);
+        createSecretField("stripe_webhookSecret", "Stripe Webhook Secret", data.stripe.hasWebhookSecret);
+        createTextField("stripe_returnUrl", "Stripe Return URL", data.stripe.returnUrl);
+        createTextField("stripe_currency", "Stripe Currency", data.stripe.currency);
+        createTextField("stripe_allowedShippingCountries", "Stripe Shipping Countries", data.stripe.allowedShippingCountries);
+        createSwitch("stripe_isProduction", "Stripe Mode", data.stripe.isProduction);
+    }
+
+    createTextField("email_smtpServer", "Email SMTP Server", data.email.smtpServer);
+    createTextField("email_smtpPort", "SMTP Port", String(data.email.smtpPort), function (port) {
+        if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
+            messages.danger("Enter an SMTP port between 1 and 65535.");
+            return false;
+        }
+        return true;
+    });
+    createSwitch("email_useStartTls", "STARTTLS", data.email.useStartTls);
+    createTextField("email_mailboxUser", "Email Mailbox User", data.email.mailboxUser);
+    createTextField("email_mailboxPassword", "Email Mailbox Password", data.email.mailboxPassword);
+    createTextField("email_sender", "Email Sender", data.email.sender);
+    createTextField("email_defaultRecipient", "Email Default Recipient", data.email.defaultRecipient);
+    createSwitch("email_enableEmails", "Emails Enabled", data.email.enableEmails);
+
+    createTextField("mainSite_url", "Main Site URL", data.mainSite.url);
+    createTextField("mainSite_apiKey", "Main Site API Key", data.mainSite.apiKey);
 }
 
 function CheckBoxInputViewModel(id, hiddenWhenChecked, hiddenWhenUnchecked) {

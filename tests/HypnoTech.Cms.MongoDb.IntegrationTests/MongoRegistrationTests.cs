@@ -4,6 +4,7 @@ using HypnoTech.Cms.MongoDb;
 using HypnoTech.Common.Dal.Repositories;
 using HypnoTech.Common.Models.Settings;
 using HypnoTech.Ecommerce.Dal.Repositories;
+using HypnoTech.Ecommerce.Models;
 using HypnoTech.Media.Dal.Repositories;
 using HypnoTech.MongoDb;
 using Microsoft.Extensions.Configuration;
@@ -17,6 +18,49 @@ namespace HypnoTech.Cms.MongoDb.IntegrationTests;
 
 public sealed class MongoRegistrationTests
 {
+    [Fact]
+    public void Legacy_regional_rates_and_tracked_order_totals_survive_a_round_trip()
+    {
+        HypnoTech.Ecommerce.Dal.MongoDb.StartupBuilderExtensions.UseMongoDbForEcommerce(
+            new ServiceCollection(), BuildConfiguration());
+        var rates = new BsonDocument { { "alone", 2m }, { "withOthers", 0.50m } };
+        var order = new BsonDocument { { "tracked", true }, { "postage", 6m }, { "total", 16m } };
+
+        var region = BsonSerializer.Deserialize<PostageRegion>(rates);
+        var saved = BsonSerializer.Deserialize<Order>(order);
+
+        Assert.Null(region.TrackingSurcharge);
+        Assert.Equal(rates, region.ToBsonDocument());
+        region.TrackingSurcharge = 2.25m;
+        Assert.Equal(new BsonDecimal128(2.25m), region.ToBsonDocument()["trackingSurcharge"]);
+        Assert.Null(saved.TrackingSurcharge);
+        Assert.True(saved.Tracked);
+        Assert.Equal(6m, saved.Postage);
+        Assert.Equal(16m, saved.Total);
+    }
+
+    [Fact]
+    public void Legacy_config_preserves_paypal_bson_without_adding_other_providers()
+    {
+        HypnoTech.Common.Dal.MongoDb.StartupBuilderExtensions.UseMongoDbForCommon(
+            new ServiceCollection(), BuildConfiguration());
+        var legacy = BsonDocument.Parse("""
+            {
+              "paypal": {
+                "apiClientId": "example-client", "apiClientSecret": "synthetic",
+                "apiUrl": null, "salesUrl": null, "paymentCompleteUrl": null,
+                "paymentCancelledUrl": null, "production": true
+              },
+              "email": null, "mainSite": null
+            }
+            """);
+
+        var config = BsonSerializer.Deserialize<Config>(legacy);
+
+        Assert.True(config.Paypal.IsProduction);
+        Assert.Equal(legacy, config.ToBsonDocument());
+    }
+
     [Fact]
     public void Legacy_email_settings_keep_their_original_bson_when_saved()
     {

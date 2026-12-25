@@ -1,0 +1,15 @@
+@model HypnoTech.Ecommerce.Frontend.Models.PaypalExecuteResponse
+@{
+    ViewData["Title"] = "Sandbox checkout";
+}
+<header class="page-header">
+    <span class="eyebrow">PayPal sandbox</span>
+    <h1>@(Model.Status == "SUCCESS" ? "Payment confirmed" : "Payment unavailable")</h1>
+    <a class="button button-primary" href="/">Return home</a>
+</header>
+@section Scripts {
+    @if (Model.Status == "SUCCESS")
+    {
+        <script>events.trigger("cart:clear");</script>
+    }
+}

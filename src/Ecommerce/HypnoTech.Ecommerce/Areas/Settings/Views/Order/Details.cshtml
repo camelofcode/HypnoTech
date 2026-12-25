@@ -20,11 +20,35 @@
                 <ul class="list-group">
                     @foreach (var item in Model.Items)
                     {
-                        <li class="list-group-item list-group-item-dark"><strong>@(item.Quantity) x</strong> @item.Item</li>
+                        <li class="list-group-item list-group-item-dark">
+                            <strong>@item.Quantity ×</strong> @item.Item
+                            @if (item.UnitDiscount > 0)
+                            {
+                                <s>@item.OriginalUnitPrice.ToString("C", culture)</s>
+                            }
+                            @item.RowPriceDisplay each
+                            @if (!string.IsNullOrWhiteSpace(item.PromotionName))
+                            {
+                                <small class="d-block">@item.PromotionName</small>
+                            }
+                        </li>
                     }
                 </ul>
             </td>
         </tr>
+        @if (Model.Discount > 0)
+        {
+            <tr>
+                <td class="bg-light"><strong>Discount</strong></td>
+                <td class="text-right">
+                    @if (Model.DeliveryDiscount?.PromotionCode == null && !string.IsNullOrEmpty(Model.PromotionCode))
+                    {
+                        <span>Code @Model.PromotionCode · </span>
+                    }
+                    @Model.DiscountDisplay included in subtotal
+                </td>
+            </tr>
+        }
         <tr>
             <td class="bg-light"><strong>Subtotal</strong></td>
             <td>
@@ -34,7 +58,17 @@
         <tr>
             <td class="bg-light"><strong>Postage</strong></td>
             <td>
-                <div class="text-right">@Model.Postage.ToString("C", culture) @(Model.Tracked ? "(Special Delivery)" : string.Empty)</div>
+                <div class="text-right">@Model.Postage.ToString("C", culture) @(Model.Tracked ? "(Tracked delivery)" : string.Empty)</div>
+                @if (Model.DeliveryDiscount is { } delivery)
+                {
+                    <div class="text-right">
+                        @delivery.PromotionName · @delivery.AmountDisplay saved on standard delivery
+                        @if (delivery.PromotionCode != null)
+                        {
+                            <span> · Code @delivery.PromotionCode</span>
+                        }
+                    </div>
+                }
             </td>
         </tr>
         <tr>
@@ -79,7 +113,7 @@
             </td>
         </tr>
         <tr>
-            <td class="bg-light"><strong>Paypal Info</strong></td>
+            <td class="bg-light"><strong>@Model.PaymentProvider Info</strong></td>
             <td>
                 <div class="row">
                     <div class="col">
@@ -89,14 +123,17 @@
                         <strong class="text-monospace">@Model.PaymentId</strong>
                     </div>
                 </div>
-                <div class="row">
-                    <div class="col">
-                        <strong>Payer Id</strong>
+                @if (!string.IsNullOrEmpty(Model.PayerId))
+                {
+                    <div class="row">
+                        <div class="col">
+                            <strong>Payer Id</strong>
+                        </div>
+                        <div class="col text-right">
+                            <strong class="text-monospace">@Model.PayerId</strong>
+                        </div>
                     </div>
-                    <div class="col text-right">
-                        <strong class="text-monospace">@Model.PayerId</strong>
-                    </div>
-                </div>
+                }
                 <div class="row">
                     <div class="col">
                         <strong>Sale Id</strong>
@@ -111,7 +148,7 @@
             <td colspan="2" class="text-right">
                 <form action="/Settings/Order/MarkAsShipped/@Model.PaymentId" method="POST">
                     <button type="button" class="btn btn-secondary">Cancel</button>
-                    <a href="@Model.SaleUrl" class="btn btn-outline-dark">View Paypal Order</a>
+                    <a href="@Model.SaleUrl" class="btn btn-outline-dark">View @Model.PaymentProvider Order</a>
                     @Html.AntiForgeryToken()
                     <button type="submit" class="btn btn-dark">Mark as Posted</button>
                 </form>

@@ -1,0 +1,171 @@
+<script>
+    $('#deleteModal').on('show.bs.modal', function (event) {
+        const button = event.relatedTarget;
+        document.getElementById('item-title').textContent = button.dataset.title;
+        document.querySelector('#remove-form input[name=id]').value = button.dataset.id;
+    });
+
+    function setupPreview(form) {
+        const toggle = form.querySelector('.preview-toggle');
+        const panel = form.querySelector('.promotion-preview');
+        const items = [];
+        let timer, request;
+
+        function reprice(delay = 0) {
+            clearTimeout(timer);
+            request?.abort();
+            if (panel.hidden) return;
+
+            const result = panel.querySelector('.preview-result');
+            if (!result) return;
+            panel.querySelector('.preview-clear').hidden = !items.length;
+            if (!items.length) {
+                result.replaceChildren();
+                return;
+            }
+
+            timer = setTimeout(function () {
+                const data = new FormData(form);
+                items.forEach(function (item, index) {
+                    data.append('items[' + index + '].MerchId', item.merchId);
+                    if (item.optionId) data.append('items[' + index + '].OptionId', item.optionId);
+                });
+                request = $.ajax({
+                    url: '/Settings/Promotions/Preview', method: 'POST', data: data,
+                    processData: false, contentType: false, dataType: 'html'
+                }).done(function (html) {
+                    const controls = result.querySelectorAll('[data-change]');
+                    const focus = Array.from(controls).indexOf(document.activeElement);
+                    result.innerHTML = html;
+                    if (focus >= 0) {
+                        const next = result.querySelectorAll('[data-change]')[focus];
+                        (next || panel.querySelector('select')).focus({ preventScroll: true });
+                    }
+                }).fail(function (_, status) {
+                    if (status !== 'abort') result.textContent = 'Could not update the preview. Please try again.';
+                });
+            }, delay);
+        }
+
+        function openBasket() {
+            panel.append(document.getElementById('preview-template').content.cloneNode(true));
+            const select = panel.querySelector('select');
+            const add = panel.querySelector('.preview-add');
+            if (!select.options.length) {
+                panel.textContent = 'Add a product to the shop to preview an offer.';
+                return;
+            }
+            add.addEventListener('click', function () {
+                items.push({ ...select.selectedOptions[0].dataset });
+                reprice();
+            });
+            panel.querySelector('.preview-clear').addEventListener('click', function () {
+                items.length = 0;
+                reprice();
+                select.focus();
+            });
+            panel.addEventListener('click', function (event) {
+                const button = event.target.closest('[data-change]');
+                if (!button) return;
+                const line = button.closest('.preview-line').dataset;
+                if (button.dataset.change === '1') {
+                    items.push({ ...line });
+                } else {
+                    const index = items.findIndex(item => item.merchId === line.merchId && item.optionId === line.optionId);
+                    if (index >= 0) items.splice(index, 1);
+                }
+                reprice();
+            });
+        }
+
+        function showBasket(open) {
+            if (open && !panel.hasChildNodes()) openBasket();
+            panel.hidden = !open;
+            toggle.setAttribute('aria-expanded', String(open));
+            reprice();
+        }
+
+        toggle.addEventListener('click', () => showBasket(panel.hidden));
+        form.addEventListener('input', function (event) {
+            if (!panel.hidden && !panel.contains(event.target)) reprice(200);
+        });
+        form.addEventListener('reset', function () {
+            items.length = 0;
+            showBasket(false);
+        });
+    }
+
+    document.querySelectorAll('.promotion-form').forEach(function (form) {
+        const fields = form.elements;
+        const rewards = form.querySelector('.reward-products');
+        const perOrder = form.querySelector('.per-order');
+
+        function updateOffer() {
+            const buyGet = fields.Type.value === 'BuyXGetY';
+            const moneyOff = fields.Type.value === 'MoneyOff';
+            const percent = fields.DiscountType.value === 'Percentage';
+            rewards.hidden = rewards.disabled = !buyGet;
+            const delivery = fields.Type.value === 'FreeDelivery';
+            form.querySelectorAll('.item-only').forEach(function (group) {
+                group.hidden = group.disabled = delivery;
+            });
+            form.querySelector('.spend-help').textContent = delivery
+                ? 'Free UK standard delivery at or above this spend after item discounts. Tracking costs extra.'
+                : 'Qualifying items only, excluding postage.';
+            perOrder.hidden = fields.MaximumUsesPerOrder.disabled = moneyOff || delivery;
+            fields.DiscountAmount.max = percent ? '100' : '';
+            form.querySelector('.discount-unit').textContent = percent ? '(%)' : '(£)';
+            form.querySelector('.discount-help').textContent = buyGet
+                ? 'Applies to each reward item.'
+                : moneyOff ? 'Applies once to the qualifying subtotal.' : 'Applies to each qualifying item.';
+        }
+
+        function updateSelection(selection) {
+            const whole = selection.querySelector('select').value === 'whole';
+            selection.querySelector('input[type=hidden]').disabled = !whole;
+            const choices = selection.querySelector('fieldset');
+            choices.hidden = choices.disabled = whole;
+        }
+
+        function updateChoice(checkbox) {
+            checkbox.parentElement.querySelectorAll('input[type=hidden]').forEach(function (input) {
+                input.disabled = !checkbox.checked;
+            });
+        }
+
+        function refresh() {
+            updateOffer();
+            form.querySelectorAll('.product-selection').forEach(updateSelection);
+            form.querySelectorAll('.product-selection input[type=checkbox]').forEach(updateChoice);
+        }
+
+        fields.Type.addEventListener('change', updateOffer);
+        fields.DiscountType.addEventListener('change', updateOffer);
+        form.querySelectorAll('.product-selection').forEach(function (selection) {
+            selection.addEventListener('change', function (event) {
+                if (event.target.type === 'checkbox') {
+                    updateChoice(event.target);
+                } else {
+                    updateSelection(selection);
+                }
+            });
+        });
+
+        // datetime-local has no offset. Keep the UTC times shown in the editor on any server.
+        form.addEventListener('formdata', function (event) {
+            for (const name of ['StartsAt', 'EndsAt']) {
+                const value = event.formData.get(name);
+                if (value) event.formData.set(name, value + 'Z');
+            }
+        });
+        form.addEventListener('reset', function () {
+            const details = form.closest('details');
+            details.open = false;
+            details.querySelector('summary').focus();
+            setTimeout(refresh, 0);
+        });
+        refresh();
+        setupPreview(form);
+        form.querySelector('[role=alert]')?.focus();
+    });
+</script>

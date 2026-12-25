@@ -1,0 +1,60 @@
+using Microsoft.EntityFrameworkCore.Migrations;
+
+#nullable disable
+
+namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
+{
+    /// <inheritdoc />
+    public partial class DeliveryDiscountPostgreSql : Migration
+    {
+        /// <inheritdoc />
+        protected override void Up(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.AddColumn<decimal>(
+                name: "DeliveryDiscount_Amount",
+                table: "orders",
+                type: "numeric(18,2)",
+                precision: 18,
+                scale: 2,
+                nullable: true);
+
+            migrationBuilder.AddColumn<string>(
+                name: "DeliveryDiscount_PromotionCode",
+                table: "orders",
+                type: "text",
+                nullable: true);
+
+            migrationBuilder.AddColumn<string>(
+                name: "DeliveryDiscount_PromotionId",
+                table: "orders",
+                type: "text",
+                nullable: true);
+
+            migrationBuilder.AddColumn<string>(
+                name: "DeliveryDiscount_PromotionName",
+                table: "orders",
+                type: "text",
+                nullable: true);
+        }
+
+        /// <inheritdoc />
+        protected override void Down(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.DropColumn(
+                name: "DeliveryDiscount_Amount",
+                table: "orders");
+
+            migrationBuilder.DropColumn(
+                name: "DeliveryDiscount_PromotionCode",
+                table: "orders");
+
+            migrationBuilder.DropColumn(
+                name: "DeliveryDiscount_PromotionId",
+                table: "orders");
+
+            migrationBuilder.DropColumn(
+                name: "DeliveryDiscount_PromotionName",
+                table: "orders");
+        }
+    }
+}

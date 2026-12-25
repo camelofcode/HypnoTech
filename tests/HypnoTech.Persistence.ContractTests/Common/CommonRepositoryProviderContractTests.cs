@@ -202,6 +202,41 @@ public abstract class CommonRepositoryProviderContractTests
     }
 
     [Fact]
+    public async Task Config_preserves_stripe_settings_alongside_paypal()
+    {
+        await ForEachContextAsync(async context =>
+        {
+            var token = TestContext.Current.CancellationToken;
+            var repository = context.ConfigAdminRepository;
+            var config = new Config
+            {
+                MainSite = new MainSiteConfig { Url = "https://shop.example.test" },
+                Paypal = new PaypalConfig { ApiClientId = "example-client" }
+            };
+            await repository.SetConfigAsync(config, token);
+            var legacy = await repository.GetConfigAsync(token);
+            Assert.Null(legacy.Stripe);
+
+            legacy.Stripe = new StripeConfig
+            {
+                Enabled = true,
+                IsProduction = true,
+                PublishableKey = "pk_live_synthetic",
+                SecretKey = "rk_live_synthetic",
+                WebhookSecret = "whsec_synthetic_live",
+                ReturnUrl = "https://shop.example.test/return?session_id={CHECKOUT_SESSION_ID}",
+                Currency = "GBP",
+                AllowedShippingCountries = "GB, IE"
+            };
+            await repository.SetConfigAsync(legacy, token);
+
+            var saved = await repository.GetConfigAsync(token);
+            Assert.Equivalent(legacy.Stripe, saved.Stripe, strict: true);
+            Assert.Equal("example-client", saved.Paypal.ApiClientId);
+        });
+    }
+
+    [Fact]
     public async Task Config_country_and_email_template_repositories_preserve_values()
     {
         await ForEachContextAsync(async context =>

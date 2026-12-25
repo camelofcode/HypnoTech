@@ -11,57 +11,22 @@ namespace HypnoTech.Ecommerce.Areas.Settings.Validation
                 return "Postage Profile name is required";
             }
 
-            if (profile.UnitedKingdom.Alone.Equals(default(decimal)))
+            foreach (var region in new[]
             {
-                return "All price fields must be populated and be greater than £0.00";
-            }
-
-            if (profile.UnitedKingdom.WithOthers.Equals(default(decimal)))
+                profile.UnitedKingdom, profile.EuropeanUnion,
+                profile.RestOfWorld1, profile.RestOfWorld2, profile.RestOfWorld3
+            })
             {
-                return "All price fields must be populated and be greater than £0.00";
-            }
-
-            if (profile.EuropeanUnion.Alone.Equals(default(decimal)))
-            {
-                return "All price fields must be populated and be greater than £0.00";
-            }
-
-            if (profile.EuropeanUnion.WithOthers.Equals(default(decimal)))
-            {
-                return "All price fields must be populated and be greater than £0.00";
-            }
-
-            if (profile.RestOfWorld1.Alone.Equals(default(decimal)))
-            {
-                return "All price fields must be populated and be greater than £0.00";
-            }
-
-            if (profile.RestOfWorld1.WithOthers.Equals(default(decimal)))
-            {
-                return "All price fields must be populated and be greater than £0.00";
-            }
-
-            if (profile.RestOfWorld2.Alone.Equals(default(decimal)))
-            {
-                return "All price fields must be populated and be greater than £0.00";
-            }
-
-            if (profile.RestOfWorld2.WithOthers.Equals(default(decimal)))
-            {
-                return "All price fields must be populated and be greater than £0.00";
-            }
-
-            if (profile.RestOfWorld3.Alone.Equals(default(decimal)))
-            {
-                return "All price fields must be populated and be greater than £0.00";
-            }
-
-            if (profile.RestOfWorld3.WithOthers.Equals(default(decimal)))
-            {
-                return "All price fields must be populated and be greater than £0.00";
+                if (region == null || !ValidPrice(region.Alone) || !ValidPrice(region.WithOthers) ||
+                    (region.TrackingSurcharge.HasValue && !ValidPrice(region.TrackingSurcharge.Value)))
+                {
+                    return "Enter prices of £0.00 or more with up to two decimal places.";
+                }
             }
 
             return string.Empty;
         }
+
+        private static bool ValidPrice(decimal price) => price >= 0m && decimal.Round(price, 2) == price;
     }
 }

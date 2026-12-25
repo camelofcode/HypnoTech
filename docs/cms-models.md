@@ -176,13 +176,20 @@ map.MapListInputMember<ScheduleItem, List<ScheduleItem>>(item => item.Schedule)
     .MapMembers(schedule =>
     {
         schedule.MapId(entry => entry.Id);
-        schedule.MapTextInputMember(entry => entry.Time, isNameField: true).Required();
+        schedule.MapTextInputMember(entry => entry.Time, isNameField: true)
+            .WithDisplayText("Start time").Required();
         schedule.MapTextInputMember(entry => entry.Title).Required();
         schedule.CanBeOrdered(entry => entry.Order);
     })
     .SetSingularObjectName("Schedule item")
     .Required();
 ```
+
+Use `WithDisplayText` on a nested text, rich text or static select field to set
+the label in the add and edit dialogs and in validation messages. Without a
+label, the editor uses the member name. In the example, **Start time** still
+binds to `Schedule[0].Time` for the first row. For a static select, call
+`SetListOptions` before `WithDisplayText`.
 
 Register BSON mappings for embedded types too. The Event mapping in Lantern House also
 demonstrates static selects, money, file upload, generated and read-only fields.

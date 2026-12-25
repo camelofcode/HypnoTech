@@ -1,0 +1,14 @@
+@model MerchItem
+@inject HypnoTech.Ecommerce.Frontend.Services.Interfaces.IPromotionService Promotions
+@{
+    var prices = await Promotions.GetProductPricesAsync(Model, Context.RequestAborted);
+    var lowest = prices.MinBy(p => p.UnitPrice);
+    var varies = prices.Any(p => p.UnitPrice != lowest.UnitPrice);
+}
+<p class="card-price">
+    @if (varies)
+    {
+        <text>From </text>
+    }
+    @await Html.PartialAsync("_UnitPrice", lowest)
+</p>

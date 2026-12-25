@@ -1,0 +1,107 @@
+@using System.Globalization
+@using HypnoTech.Ecommerce.Areas.Settings.Models
+@using HypnoTech.Ecommerce.Models
+@model PromotionsViewModel
+@{
+    ViewBag.Title = "Promotions";
+    Layout = "_SettingsLayout";
+    var now = DateTimeOffset.UtcNow;
+    var adding = Model.Editing != null && string.IsNullOrEmpty(Model.Editing.Id);
+    var newPromotion = new Promotion { QualifyingProducts = [new() { WholeShop = true }] };
+}
+<div class="container">
+    <h1 class="mb-3">Promotions</h1>
+    <p>Offers can apply automatically or with a code. The basket selects the best savings.</p>
+    @if (Model.Error != null && !adding && !Model.Promotions.Any(p => p.Id == Model.Editing.Id))
+    {
+        <div class="alert alert-danger" role="alert">@Model.Error</div>
+    }
+    <details class="mb-4" open="@adding">
+        <summary class="btn btn-dark"><i class="fa fa-plus mr-2" aria-hidden="true"></i>Add Promotion</summary>
+        <div class="border rounded p-3 mt-2">
+            @await Html.PartialAsync("_PromotionForm", new PromotionFormViewModel(adding ? Model.Editing : newPromotion, Model.Choices, adding ? Model.Error : null))
+        </div>
+    </details>
+
+    @foreach (var promotion in Model.Promotions)
+    {
+        var editing = Model.Editing?.Id == promotion.Id;
+        var status = !promotion.Enabled ? "Disabled" : promotion.EndsAt <= now ? "Expired"
+            : promotion.StartsAt > now ? "Scheduled"
+            : promotion.RedeemedUses >= promotion.MaximumTotalUses ? "Limit reached"
+            : promotion.RemainingUses == 0 ? "Fully reserved" : "Enabled";
+        var type = promotion.Type switch
+        {
+            PromotionType.BuyXGetY => $"Buy {promotion.RequiredQuantity} get {promotion.RewardQuantity}",
+            PromotionType.MoneyOff => "Money off",
+            _ => "Sale"
+        };
+        var discount = promotion.DiscountType == DiscountType.Percentage
+            ? $"{promotion.DiscountAmount:0.##}%" : promotion.DiscountAmount.ToString("C", CultureInfo.GetCultureInfo("en-GB"));
+        var description = promotion.Type == PromotionType.FreeDelivery
+            ? $"Free UK delivery from {promotion.MinimumSpend.ToString("C", CultureInfo.GetCultureInfo("en-GB"))}"
+            : $"{type} · {discount} off";
+        <details class="mb-3 border rounded" open="@editing">
+            <summary class="p-3 bg-light pointer text-break">
+                <strong class="ml-1">@promotion.Name</strong>
+                <span class="badge @(status == "Enabled" ? "badge-success" : "badge-secondary") ml-2">@status</span>
+                <span class="d-block ml-3 text-muted">@description · @(promotion.Code ?? "Automatic")</span>
+                @if (promotion.MaximumTotalUses.HasValue)
+                {
+                    <span class="d-block ml-3">@promotion.RedeemedUses redeemed · @promotion.ReservedUses reserved · @promotion.RemainingUses remaining</span>
+                }
+            </summary>
+            <div class="p-3 border-top">
+                @await Html.PartialAsync("_PromotionForm", new PromotionFormViewModel(editing ? Model.Editing : promotion, Model.Choices, editing ? Model.Error : null))
+            </div>
+        </details>
+    }
+</div>
+
+<template id="preview-template">
+    <p>Try this offer as if it were active now. The basket uses its code, if set, and checks other current offers.
+        Previewing won’t save changes or reserve a use.</p>
+    <div class="form-row align-items-end">
+        <div class="col-sm mb-2">
+            <label class="d-block font-weight-bold mb-0">Basket item
+                <select class="form-control mt-2">
+                    @foreach (var item in Model.Choices.Where(choice => choice.IsBasketItem))
+                    {
+                        <option data-merch-id="@item.Selection.MerchId" data-option-id="@item.Selection.OptionId">@item.Label</option>
+                    }
+                </select>
+            </label>
+        </div>
+        <div class="col-auto mb-2">
+            <button class="btn btn-dark preview-add" type="button">Add item</button>
+        </div>
+        <div class="col-auto mb-2">
+            <button class="btn btn-link text-dark preview-clear" type="button" hidden>Clear basket</button>
+        </div>
+    </div>
+    <div class="preview-result" aria-live="polite"></div>
+</template>
+
+<div class="modal fade" id="deleteModal" tabindex="-1" role="dialog" aria-labelledby="deleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="deleteModalLabel">Delete promotion</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">&times;</button>
+            </div>
+            <div class="modal-body">Delete the promotion <strong id="item-title"></strong>?</div>
+            <div class="modal-footer">
+                <form method="post" action="/Settings/Promotions/Remove" id="remove-form">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" />
+                    <button type="button" class="btn btn-light" data-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger">Delete promotion</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @await Html.PartialAsync("_PromotionScripts")
+}

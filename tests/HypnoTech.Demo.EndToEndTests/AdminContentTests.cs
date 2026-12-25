@@ -98,6 +98,35 @@ public sealed class AdminContentTests : DemoPageTest
             });
 
     [Fact]
+    public Task Schedule_dialog_uses_custom_labels_and_preserves_the_nested_bindings() =>
+        RunJourneyAsync(nameof(Schedule_dialog_uses_custom_labels_and_preserves_the_nested_bindings), async page =>
+        {
+            await LoginAsync(page);
+            await page.GotoAsync($"{Fixture.AdminUrl}/Cms/Events");
+            await RowFor(page, "Signals in the Glass").Locator("a:has(.fa-pen)").ClickAsync();
+            await page.GetByRole(AriaRole.Button, new() { Name = "Add Schedule item" }).ClickAsync();
+            var dialog = page.GetByRole(AriaRole.Dialog);
+            var save = dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true });
+            await save.ClickAsync();
+            await Assertions.Expect(dialog).ToContainTextAsync("Start time is required");
+            await Assertions.Expect(dialog).ToContainTextAsync("Title is required");
+            await dialog.GetByLabel("Start time").FillAsync("21:15");
+            await dialog.GetByLabel("Title").FillAsync("Questions");
+            await dialog.GetByLabel("Session format").SelectOptionAsync("Discussion");
+            await save.ClickAsync();
+            await Assertions.Expect(dialog).ToBeHiddenAsync();
+            await Assertions.Expect(page.Locator("input[name='Schedule[2].Time']")).ToHaveValueAsync("21:15");
+            await Assertions.Expect(page.Locator("input[name='Schedule[2].Format']")).ToHaveValueAsync("Discussion");
+
+            await RowFor(page, "21:15").GetByRole(AriaRole.Button, new() { Name = "Edit" }).ClickAsync();
+            await Assertions.Expect(dialog.GetByLabel("Start time")).ToHaveValueAsync("21:15");
+            await Assertions.Expect(dialog.GetByLabel("Session format")).ToHaveValueAsync("Discussion");
+            await dialog.GetByLabel("Start time").FillAsync("21:30");
+            await save.ClickAsync();
+            await Assertions.Expect(page.Locator("input[name='Schedule[2].Time']")).ToHaveValueAsync("21:30");
+        });
+
+    [Fact]
     public Task Ordered_CMS_items_can_move_and_seed_order_is_restored() =>
         RunJourneyAsync(
             nameof(Ordered_CMS_items_can_move_and_seed_order_is_restored),

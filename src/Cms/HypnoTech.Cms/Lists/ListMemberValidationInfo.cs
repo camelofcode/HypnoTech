@@ -16,7 +16,7 @@ namespace HypnoTech.Cms.Lists
 
         public ListMemberValidationInfo(ListMemberMapping mapping)
         {
-            DisplayName = mapping.MemberName;
+            DisplayName = mapping.DisplayText;
             Name = mapping.MemberNameJs;
             Id = mapping.Id;
             IsRequired = mapping.IsRequired;

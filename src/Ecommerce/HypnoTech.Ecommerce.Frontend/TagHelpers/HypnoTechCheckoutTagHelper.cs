@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using HypnoTech.Common.Dal.Repositories;
 using HypnoTech.Common.Models.Settings;
+using HypnoTech.Ecommerce.Frontend.Models;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.AspNetCore.Razor.TagHelpers;
@@ -32,7 +33,11 @@ namespace HypnoTech.Ecommerce.Frontend.TagHelpers
             sb.AppendLine("<script type=\"text/javascript\">");
             if (!string.IsNullOrEmpty(CheckoutElementId))
             {
-                sb.AppendLine($"var model = new CheckoutViewModel({await SerializeAsync()});");
+                var retry = ViewContext.ViewData.Model is CheckoutViewModel { RetryAddress: not null } checkout
+                    ? ", " + JsonSerializer.Serialize(new { address = checkout.RetryAddress, tracked = checkout.RetryTracked },
+                        JsonSerializerOptions.Web)
+                    : "";
+                sb.AppendLine($"var model = new CheckoutViewModel({await SerializeAsync()}{retry});");
                 sb.AppendLine($"ko.applyBindings(model, document.getElementById(\"{CheckoutElementId}\"));");
             }
 

@@ -282,6 +282,22 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
                     b.ToTable("demoEvents", (string)null);
                 });
 
+            modelBuilder.Entity("HypnoTech.Ecommerce.Dal.EntityFrameworkCore.PromotionReservation", b =>
+                {
+                    b.Property<string>("ReservationId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("PromotionId")
+                        .HasColumnType("text");
+
+                    b.HasKey("ReservationId", "PromotionId");
+
+                    b.HasIndex("PromotionId");
+
+                    b.ToTable("promotions_Reservations", (string)null);
+                });
+
             modelBuilder.Entity("HypnoTech.Ecommerce.Models.DownloadCodeCollection", b =>
                 {
                     b.Property<string>("Id")
@@ -375,6 +391,10 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<string>("PromotionReservationId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<string>("SaleId")
                         .HasColumnType("text");
 
@@ -395,6 +415,10 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
                     b.Property<bool>("Tracked")
                         .HasColumnType("boolean");
 
+                    b.Property<decimal?>("TrackingSurcharge")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
                     b.HasKey("PaymentId");
 
                     b.ToTable("orders", (string)null);
@@ -411,6 +435,63 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("postageprofiles", (string)null);
+                });
+
+            modelBuilder.Entity("HypnoTech.Ecommerce.Models.Promotion", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Code")
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("DiscountType")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("EndsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("MaximumTotalUses")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MaximumUsesPerOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("MinimumSpend")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("text");
+
+                    b.Property<int>("RedeemedUses")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RequiredQuantity")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ReservedUses")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RewardQuantity")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("StartsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("promotions", (string)null);
                 });
 
             modelBuilder.Entity("HypnoTech.Media.Models.AudioTrack", b =>
@@ -565,12 +646,51 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
                                 .HasForeignKey("ConfigPersistenceId");
                         });
 
+                    b.OwnsOne("HypnoTech.Common.Models.Settings.StripeConfig", "Stripe", b1 =>
+                        {
+                            b1.Property<int>("ConfigPersistenceId")
+                                .HasColumnType("integer");
+
+                            b1.Property<string>("AllowedShippingCountries")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("Currency")
+                                .HasColumnType("text");
+
+                            b1.Property<bool>("Enabled")
+                                .HasColumnType("boolean");
+
+                            b1.Property<bool>("IsProduction")
+                                .HasColumnType("boolean");
+
+                            b1.Property<string>("PublishableKey")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("ReturnUrl")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("SecretKey")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("WebhookSecret")
+                                .HasColumnType("text");
+
+                            b1.HasKey("ConfigPersistenceId");
+
+                            b1.ToTable("config");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ConfigPersistenceId");
+                        });
+
                     b.Navigation("Email");
 
                     b.Navigation("MainSite")
                         .IsRequired();
 
                     b.Navigation("Paypal");
+
+                    b.Navigation("Stripe");
                 });
 
             modelBuilder.Entity("HypnoTech.Common.Models.Settings.SerilogEntry", b =>
@@ -632,6 +752,15 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
                         });
 
                     b.Navigation("Schedule");
+                });
+
+            modelBuilder.Entity("HypnoTech.Ecommerce.Dal.EntityFrameworkCore.PromotionReservation", b =>
+                {
+                    b.HasOne("HypnoTech.Ecommerce.Models.Promotion", null)
+                        .WithMany()
+                        .HasForeignKey("PromotionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("HypnoTech.Ecommerce.Models.DownloadCodeCollection", b =>
@@ -723,6 +852,32 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
 
             modelBuilder.Entity("HypnoTech.Ecommerce.Models.Order", b =>
                 {
+                    b.OwnsOne("HypnoTech.Ecommerce.Models.DeliveryDiscount", "DeliveryDiscount", b1 =>
+                        {
+                            b1.Property<string>("OrderPaymentId")
+                                .HasColumnType("text");
+
+                            b1.Property<decimal>("Amount")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("numeric(18,2)");
+
+                            b1.Property<string>("PromotionCode")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("PromotionId")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("PromotionName")
+                                .HasColumnType("text");
+
+                            b1.HasKey("OrderPaymentId");
+
+                            b1.ToTable("orders");
+
+                            b1.WithOwner()
+                                .HasForeignKey("OrderPaymentId");
+                        });
+
                     b.OwnsMany("HypnoTech.Ecommerce.Models.OrderItem", "Items", b1 =>
                         {
                             b1.Property<int>("PersistenceId")
@@ -738,10 +893,23 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
                                 .IsRequired()
                                 .HasColumnType("text");
 
+                            b1.Property<string>("PromotionCode")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("PromotionId")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("PromotionName")
+                                .HasColumnType("text");
+
                             b1.Property<int>("Quantity")
                                 .HasColumnType("integer");
 
                             b1.Property<decimal>("RowPrice")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("numeric(18,2)");
+
+                            b1.Property<decimal?>("UnitDiscount")
                                 .HasPrecision(18, 2)
                                 .HasColumnType("numeric(18,2)");
 
@@ -795,6 +963,8 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
                     b.Navigation("Address")
                         .IsRequired();
 
+                    b.Navigation("DeliveryDiscount");
+
                     b.Navigation("Items");
                 });
 
@@ -806,6 +976,10 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
                                 .HasColumnType("text");
 
                             b1.Property<decimal>("Alone")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("numeric(18,2)");
+
+                            b1.Property<decimal?>("TrackingSurcharge")
                                 .HasPrecision(18, 2)
                                 .HasColumnType("numeric(18,2)");
 
@@ -830,6 +1004,10 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
                                 .HasPrecision(18, 2)
                                 .HasColumnType("numeric(18,2)");
 
+                            b1.Property<decimal?>("TrackingSurcharge")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("numeric(18,2)");
+
                             b1.Property<decimal>("WithOthers")
                                 .HasPrecision(18, 2)
                                 .HasColumnType("numeric(18,2)");
@@ -848,6 +1026,10 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
                                 .HasColumnType("text");
 
                             b1.Property<decimal>("Alone")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("numeric(18,2)");
+
+                            b1.Property<decimal?>("TrackingSurcharge")
                                 .HasPrecision(18, 2)
                                 .HasColumnType("numeric(18,2)");
 
@@ -872,6 +1054,10 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
                                 .HasPrecision(18, 2)
                                 .HasColumnType("numeric(18,2)");
 
+                            b1.Property<decimal?>("TrackingSurcharge")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("numeric(18,2)");
+
                             b1.Property<decimal>("WithOthers")
                                 .HasPrecision(18, 2)
                                 .HasColumnType("numeric(18,2)");
@@ -890,6 +1076,10 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
                                 .HasColumnType("text");
 
                             b1.Property<decimal>("Alone")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("numeric(18,2)");
+
+                            b1.Property<decimal?>("TrackingSurcharge")
                                 .HasPrecision(18, 2)
                                 .HasColumnType("numeric(18,2)");
 
@@ -919,6 +1109,93 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
 
                     b.Navigation("UnitedKingdom")
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("HypnoTech.Ecommerce.Models.Promotion", b =>
+                {
+                    b.OwnsMany("HypnoTech.Ecommerce.Models.PromotionProductSelection", "QualifyingProducts", b1 =>
+                        {
+                            b1.Property<int>("PersistenceId")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("integer");
+
+                            NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b1.Property<int>("PersistenceId"));
+
+                            b1.Property<string>("Category")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("FormatId")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("MerchId")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("OptionId")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("PromotionId")
+                                .IsRequired()
+                                .HasColumnType("text");
+
+                            b1.Property<string>("SubCategory")
+                                .HasColumnType("text");
+
+                            b1.Property<bool>("WholeShop")
+                                .HasColumnType("boolean");
+
+                            b1.HasKey("PersistenceId");
+
+                            b1.HasIndex("PromotionId");
+
+                            b1.ToTable("promotions_QualifyingProducts", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("PromotionId");
+                        });
+
+                    b.OwnsMany("HypnoTech.Ecommerce.Models.PromotionProductSelection", "RewardProducts", b1 =>
+                        {
+                            b1.Property<int>("PersistenceId")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("integer");
+
+                            NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b1.Property<int>("PersistenceId"));
+
+                            b1.Property<string>("Category")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("FormatId")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("MerchId")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("OptionId")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("PromotionId")
+                                .IsRequired()
+                                .HasColumnType("text");
+
+                            b1.Property<string>("SubCategory")
+                                .HasColumnType("text");
+
+                            b1.Property<bool>("WholeShop")
+                                .HasColumnType("boolean");
+
+                            b1.HasKey("PersistenceId");
+
+                            b1.HasIndex("PromotionId");
+
+                            b1.ToTable("promotions_RewardProducts", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("PromotionId");
+                        });
+
+                    b.Navigation("QualifyingProducts");
+
+                    b.Navigation("RewardProducts");
                 });
 
             modelBuilder.Entity("HypnoTech.Media.Models.PhotoAlbum", b =>

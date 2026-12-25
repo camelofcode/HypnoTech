@@ -1,0 +1,34 @@
+[
+  {
+    "EmailType": "CustomerOrder",
+    "Subject": "Lantern House order confirmation",
+    "Header": "Thanks for your order",
+    "IntroLine": "Hello #{Name},",
+    "Body": "We have received your test payment.",
+    "FooterText": "This is a demo. No products will be shipped."
+  },
+  {
+    "EmailType": "AdminOrder",
+    "Subject": "Lantern House new order",
+    "Header": "New test order",
+    "IntroLine": "Payment confirmed.",
+    "Body": "Review the order in the Lantern House admin panel.",
+    "FooterText": "Demo orders are for testing only."
+  },
+  {
+    "EmailType": "OrderShipped",
+    "Subject": "Lantern House dispatch confirmation",
+    "Header": "Dispatch confirmed",
+    "IntroLine": "Hello #{Name},",
+    "Body": "Your test order has been marked as shipped.",
+    "FooterText": "This is a demo. No products will be shipped."
+  },
+  {
+    "EmailType": "DownloadCodesDepleted",
+    "Subject": "Lantern House download codes depleted",
+    "Header": "Download codes needed",
+    "IntroLine": "The following collections have run out of test codes.",
+    "Body": "Add more codes in the Lantern House admin panel.",
+    "FooterText": "Demo orders are for testing only."
+  }
+]

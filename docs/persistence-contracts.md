@@ -32,7 +32,7 @@ Every provider must preserve these behaviours:
 - An already-cancelled token cancels provider I/O.
 
 The module suites additionally cover every current Common repository interface, the
-Ecommerce catalogue/postage/order/download-code lifecycle, and all Media query
+Ecommerce catalogue/postage/promotion/order/download-code lifecycle, and all Media query
 interfaces. Read ordering, uniqueness rules, edit preservation, status transitions,
 code depletion, lookup semantics, and paging are asserted through public interfaces.
 
@@ -67,6 +67,19 @@ new relational providers must update both rows in a transaction. The MongoDB bas
 performs two best-effort replacements because changing that behaviour could require a
 replica-set transaction and would alter production assumptions. This is an explicit
 provider difference, not a relational design target.
+
+A limited promotion has one reservation per order, regardless of the number
+of discounted lines. The [ecommerce contracts](../tests/HypnoTech.Persistence.ContractTests/Ecommerce/EcommerceRepositoryProviderContractTests.cs)
+cover competition for the last use, partial failure, concurrent callbacks
+and admin edits. A checkout takes all its reservations in promotion ID order.
+Only the winning order transition consumes or releases the reservations.
+
+EF Core uses one transaction for acquisition and another for settlement
+with the order status. Standalone MongoDB uses an atomic conditional update
+per promotion and releases earlier reservations if another claim fails.
+The reservation ID makes settlement idempotent. A process interruption
+between MongoDB writes can leave a reservation pending. Reconcile it against
+the order and provider outcome before releasing it.
 
 ## EF Core startup lifecycle
 

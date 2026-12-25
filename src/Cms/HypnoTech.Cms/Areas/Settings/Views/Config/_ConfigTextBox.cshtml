@@ -8,8 +8,13 @@
     }
 
     <!-- ko ifnot: @Model.Editing -->
-    <input type="text" class="form-control" readonly data-bind="value: @Model.Value">
+    <input type="text" class="form-control" readonly data-bind="value: @Model.DisplayValue">
     <div class="input-group-append">
+        @if (Model.IsSecret)
+        {
+            <button type="button" class="btn btn-outline-secondary"
+                    data-bind="visible: @Model.Value, click: @Model.ToggleReveal, text: @(Model.Revealed)() ? 'Hide' : 'Reveal'"></button>
+        }
         <button type="button" class="input-group btn btn-dark" data-bind="click: @Model.Edit">
             <i class="fa fa-pen"></i>
             <span class="sr-only">Edit</span>
@@ -17,7 +22,8 @@
     </div>
     <!-- /ko -->
     <!-- ko if: @Model.Editing -->
-    <input type="text" class="form-control" data-bind="textInput: @Model.TextInput">
+    <input type="@(Model.IsSecret ? "password" : "text")" autocomplete="@(Model.IsSecret ? "new-password" : null)"
+           class="form-control" data-bind="textInput: @Model.TextInput">
     <div class="input-group-append">
         <button type="button" class="input-group btn btn-dark" data-bind="click: @Model.CancelEdit">
             <i class="fa fa-undo"></i>

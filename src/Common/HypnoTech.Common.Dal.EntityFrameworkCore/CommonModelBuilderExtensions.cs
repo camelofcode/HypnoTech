@@ -31,6 +31,7 @@ namespace HypnoTech.Common.Dal.EntityFrameworkCore
                 entity.Property<int>("PersistenceId").ValueGeneratedOnAdd();
                 entity.HasKey("PersistenceId");
                 entity.OwnsOne(config => config.Paypal);
+                entity.OwnsOne(config => config.Stripe);
                 entity.OwnsOne(config => config.Email);
                 entity.OwnsOne(config => config.MainSite);
                 entity.Navigation(config => config.MainSite).IsRequired();

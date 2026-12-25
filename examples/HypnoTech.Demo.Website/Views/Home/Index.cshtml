@@ -80,7 +80,7 @@
             <article class="product-card">
                 <img src="@item.ImagePath" alt="" />
                 <h3><a href="/shop/@item.Slug" data-navigo>@item.Name</a></h3>
-                <p>£@item.Price</p>
+                @await Html.PartialAsync("_CardPrice", item)
             </article>
         }
     </div>

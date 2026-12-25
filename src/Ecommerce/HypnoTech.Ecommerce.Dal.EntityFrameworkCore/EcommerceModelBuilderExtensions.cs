@@ -8,6 +8,12 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
 {
+    internal sealed class PromotionReservation
+    {
+        public string ReservationId { get; set; }
+        public string PromotionId { get; set; }
+    }
+
     public static class EcommerceModelBuilderExtensions
     {
         public static ModelBuilder AddHypnoTechEcommerceModel(this ModelBuilder modelBuilder)
@@ -52,15 +58,46 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
                 ConfigurePostageRegion(entity.OwnsOne(profile => profile.RestOfWorld2));
                 ConfigurePostageRegion(entity.OwnsOne(profile => profile.RestOfWorld3));
             });
+            modelBuilder.Entity<Promotion>(entity =>
+            {
+                entity.ToTable("promotions");
+                StringId(entity);
+                entity.Ignore(p => p.RemainingUses);
+                entity.Property(p => p.MinimumSpend).HasPrecision(18, 2);
+                entity.Property(p => p.DiscountAmount).HasPrecision(18, 2);
+                var qualifying = entity.OwnsMany(p => p.QualifyingProducts);
+                qualifying.ToTable("promotions_QualifyingProducts");
+                qualifying.Property<int>("PersistenceId").ValueGeneratedOnAdd();
+                qualifying.HasKey("PersistenceId");
+                var rewards = entity.OwnsMany(p => p.RewardProducts);
+                rewards.ToTable("promotions_RewardProducts");
+                rewards.Property<int>("PersistenceId").ValueGeneratedOnAdd();
+                rewards.HasKey("PersistenceId");
+            });
+            modelBuilder.Entity<PromotionReservation>(entity =>
+            {
+                entity.ToTable("promotions_Reservations");
+                entity.HasKey(r => new { r.ReservationId, r.PromotionId });
+                entity.Property(r => r.ReservationId).HasMaxLength(32);
+                entity.HasOne<Promotion>().WithMany().HasForeignKey(r => r.PromotionId).OnDelete(DeleteBehavior.Cascade);
+            });
             modelBuilder.Entity<Order>(entity =>
             {
                 entity.ToTable("orders");
                 entity.HasKey(order => order.PaymentId);
                 entity.Property(order => order.PaymentId).ValueGeneratedNever();
+                entity.Property(order => order.PromotionReservationId).HasMaxLength(32);
                 entity.Ignore(order => order.SpecialDeliveryCost);
+                entity.Property(order => order.TrackingSurcharge).HasPrecision(18, 2);
                 entity.Ignore(order => order.PostageDisplay);
                 entity.Ignore(order => order.TotalDisplay);
                 entity.Ignore(order => order.SubTotalDisplay);
+                entity.Ignore(order => order.Discount);
+                entity.Ignore(order => order.DiscountDisplay);
+                entity.Ignore(order => order.PromotionCode);
+                var delivery = entity.OwnsOne(order => order.DeliveryDiscount);
+                delivery.Property(d => d.Amount).HasPrecision(18, 2);
+                delivery.Ignore(d => d.AmountDisplay);
                 entity.Property(order => order.Postage).HasPrecision(18, 2);
                 entity.Property(order => order.Total).HasPrecision(18, 2);
                 entity.Property(order => order.SubTotal).HasPrecision(18, 2);
@@ -70,6 +107,8 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
                 items.ToTable("orders_Items");
                 items.Property<int>("PersistenceId").ValueGeneratedOnAdd();
                 items.Property(item => item.RowPrice).HasPrecision(18, 2);
+                items.Property(item => item.UnitDiscount).HasPrecision(18, 2);
+                items.Ignore(item => item.OriginalUnitPrice);
                 items.HasKey("PersistenceId");
                 entity.Property(order => order.DownloadCodeIds)
                     .HasConversion(
@@ -107,6 +146,7 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
         {
             region.Property(value => value.Alone).HasPrecision(18, 2);
             region.Property(value => value.WithOthers).HasPrecision(18, 2);
+            region.Property(value => value.TrackingSurcharge).HasPrecision(18, 2);
         }
 
         private static ValueComparer<List<string>> StringListComparer()

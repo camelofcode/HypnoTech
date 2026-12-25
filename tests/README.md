@@ -48,7 +48,10 @@ Ecommerce data. It also verifies that the documented admin password is stored on
 a bcrypt hash and that real payment routes remain blocked while pricing routes stay
 available. A dependency-free local Kestrel double exercises the legacy PayPal REST
 contract for OAuth, successful creation, validation failure, and execution; it never
-contacts live or sandbox PayPal.
+contacts live or sandbox PayPal. A second loopback endpoint exercises the Stripe.net
+SDK, shipping address, server pricing and failure responses. The real example
+checkout consumes signed synthetic events and writes confirmation emails to an
+isolated TestEmails directory.
 
 With rootless Podman:
 
@@ -80,11 +83,13 @@ the identical contracts against both supported relational providers.
 ## Focused browser suite
 
 The Playwright suite starts one pinned MongoDB 8.0 container and the real Lantern
-House Admin and Website on dynamic ports. Five isolated journeys cover
+House Admin and Website on dynamic ports. The journeys cover
 authentication and authorization, dynamic CMS authoring and ordering, a real image
 upload reaching the public site, Media, server-calculated basket/checkout totals, and
-mobile navigation in Chromium, Firefox, and WebKit. The checkout journey cannot submit
-an order or contact a payment provider.
+mobile navigation in Chromium, Firefox, and WebKit. The default checkout journey
+stops before payment. The Stripe journey intercepts the Session request and Stripe.js
+in the browser to exercise validation, embedded checkout and editing an address
+without contacting a provider.
 
 With rootless Podman, one command builds the hosts and tests, installs the Chromium
 revision pinned by Playwright when needed, and runs the suite:

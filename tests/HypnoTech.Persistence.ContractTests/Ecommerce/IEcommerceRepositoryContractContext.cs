@@ -18,6 +18,8 @@ public interface IEcommerceRepositoryContractContext : IAsyncDisposable
 
     IPostageProfileRepository PostageProfileRepository { get; }
 
+    IPromotionRepository PromotionRepository { get; }
+
     IOrderRepository OrderRepository { get; }
 
     IDownloadCodeRepository DownloadCodeRepository { get; }

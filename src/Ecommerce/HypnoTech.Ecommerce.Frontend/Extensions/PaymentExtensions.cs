@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HypnoTech.Ecommerce.Models;
+using HypnoTech.Ecommerce.Models.Basket;
 using PayPal.v1.Payments;
 using Order = HypnoTech.Ecommerce.Models.Order;
 
@@ -9,6 +10,18 @@ namespace HypnoTech.Ecommerce.Frontend.Extensions
 {
     public static class PaymentExtensions
     {
+        internal static List<OrderItem> ToOrderItems(this CheckoutDetails details) =>
+            details.Items.Select(item => new OrderItem
+            {
+                Item = item.DisplayName,
+                Quantity = item.Quantity,
+                RowPrice = item.UnitPrice,
+                UnitDiscount = item.UnitDiscount > 0 ? item.UnitDiscount : null,
+                PromotionId = item.PromotionId,
+                PromotionName = item.PromotionName,
+                PromotionCode = item.PromotionCode
+            }).ToList();
+
         public static Order ToOrder(this Payment payment, List<string> downloadCodeIds)
         {
             var transaction = payment.Transactions.First();

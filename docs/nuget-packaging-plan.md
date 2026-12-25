@@ -1,22 +1,56 @@
 # NuGet releases on GitHub Packages
 
-Publishing a GitHub Release for a tag such as `v1.1.0` or `v1.2.0-rc.1` starts the
+Publishing a GitHub Release for a tag such as `v1.2.0-rc.1` or `v1.2.0` starts the
 [package workflow](../.github/workflows/packages.yml). The tag supplies the NuGet
 version for all runtime projects listed under `src/` in `HypnoTech.slnx`, including
-dependencies between engine packages. The source release procedure verifies CI on the
-tagged commit before publishing the release.
+dependencies between engine packages.
 
-The workflow checks out the tag, packs the runtime libraries, checks the package
-metadata and notices, and pushes them to the account's NuGet feed using the workflow
-token. The packages are public on GitHub. After publishing, the workflow restores
-every exact version into an empty cache and verifies its source commit.
+## Release candidates from the 1.2 branch
+
+1. Prepare the [release notes](releases/v1.2.0-rc.1.md) and shared version on
+   `codex/v1.2-label-store`. For RC1, set `VersionPrefix` to `1.2.0` and
+   `VersionSuffix` to `rc.1`. Confirm `Version` and `PackageVersion` both
+   resolve to `1.2.0-rc.1`.
+2. Push the branch. Dispatch [CI](../.github/workflows/ci.yml) and
+   [CodeQL](../.github/workflows/codeql.yml) on it. Verify the required checks
+   passed on the exact commit to release. If the branch moves, check the new
+   commit before tagging.
+3. Confirm the tag and release do not already exist. Create an annotated
+   `v1.2.0-rc.1` tag on the verified commit and push only that tag. Publish
+   **HypnoTech 1.2.0-rc.1** as a GitHub **prerelease** using the tracked notes
+   verbatim. Keep the current stable release marked latest.
+4. Verify the package workflow and consumer access as described below.
+   Pin the exact RC in the consuming application for sandbox testing.
+   Publish corrections as `rc.2` or later from newly verified commits.
+   Never move a published tag.
+
+## Stable releases from main
+
+After [consumer acceptance](v1.2-label-store-plan.md#5-release-candidates-consumer-acceptance-and-launch),
+merge the branch into `main`. Remove `VersionSuffix` for the stable version
+and prepare the stable notes using the [release procedure](../.agents/skills/release-engine/SKILL.md).
+Verify CI and CodeQL on the final `main` commit before tagging it and publishing
+the stable GitHub Release.
+
+## Verify publication
+
+The workflow checks the package metadata and notices, publishes to the repository
+owner's NuGet feed, then restores every exact version into an empty cache and
+checks the source commit. For RC1, confirm all 28 packages match the tagged SHA.
+
+The existing 1.1 packages remain under `camelofcode`. The first publication
+under `camelofdoom` creates new packages. Check their repository links and
+[visibility and access](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility).
+New personal packages default to private. Verify a restore with the consuming
+application's credentials as well as the publishing workflow's token.
 
 ## Backfill or retry a published tag
 
-Run the workflow from `main` with the existing release tag as input. For example:
+To retry RC1 after publishing the prerelease, run the workflow from `main`
+with the existing tag as input.
 
 ```sh
-gh workflow run packages.yml --repo camelofcode/HypnoTech --ref main -f tag=v1.1.0
+gh workflow run packages.yml --repo camelofdoom/HypnoTech --ref main -f tag=v1.2.0-rc.1
 ```
 
 The workflow requires a published GitHub Release for the tag. A retry skips versions
@@ -25,14 +59,15 @@ correction ships under a new release tag.
 
 ## Restore packages
 
-Add the following sources and mapping to the consuming repository's `NuGet.Config`.
-Reference the engine modules and database adapter the application uses.
+For 1.2, add the following sources and mapping to the consuming repository's
+`NuGet.Config`. Reference the engine modules and database adapter the application
+uses. To stay on 1.1, keep the existing `camelofcode` feed.
 
 ```xml
 <configuration>
   <packageSources>
     <clear />
-    <add key="github" value="https://nuget.pkg.github.com/camelofcode/index.json" />
+    <add key="github" value="https://nuget.pkg.github.com/camelofdoom/index.json" />
     <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
   </packageSources>
   <packageSourceMapping>

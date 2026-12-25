@@ -8,11 +8,18 @@ using System.Threading.Tasks;
 using HypnoTech.Demo.Admin;
 using HypnoTech.Demo.Models;
 using HypnoTech.Demo.Website.Services;
+using HypnoTech.Ecommerce.Dal.Repositories;
+using HypnoTech.Ecommerce.Frontend;
+using HypnoTech.Ecommerce.Frontend.Services;
+using HypnoTech.Ecommerce.Frontend.Services.Interfaces;
+using HypnoTech.Ecommerce.Models;
+using HypnoTech.Ecommerce.Models.Basket;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using Xunit;
@@ -116,6 +123,10 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
                 .Build();
 
             await websiteHost.StartAsync(cancellationToken);
+            using (var scope = websiteHost.Services.CreateScope())
+            {
+                await CheckBasketAndCheckoutAsync(scope.ServiceProvider);
+            }
             var websiteAddress = websiteHost.Services.GetRequiredService<IServer>()
                 .Features.Get<IServerAddressesFeature>()
                 .Addresses.Single();
@@ -203,6 +214,184 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
                 Directory.Delete(uploadPath, true);
             }
         }
+    }
+
+    private static async Task CheckBasketAndCheckoutAsync(IServiceProvider services)
+    {
+        var token = TestContext.Current.CancellationToken;
+        const string print = "64b700000000000000000001";
+        var summary = new CheckoutSummary
+        {
+            CountryCode = "GB",
+            SpecialDelivery = true,
+            Items =
+            [
+                new() { MerchId = "64b700000000000000000002" },
+                new() { MerchId = print, OptionId = "64b710000000000000000002" },
+                new() { MerchId = print, OptionId = "64b710000000000000000001" },
+                new() { MerchId = print, OptionId = "64b710000000000000000002" }
+            ]
+        };
+
+        var basket = await services.GetRequiredService<IBasketService>().GetDetailsAsync(summary, token);
+        var checkout = await services.GetRequiredService<ICheckoutService>().GetCheckoutDetailsAsync(summary, token);
+
+        Assert.Equal([1, 2, 1], basket.Items.Select(line => line.Quantity));
+        Assert.Equal("Listening room field notes", basket.Items.First().DisplayName);
+        Assert.Equal("Lantern House risograph (Amber)", checkout.Items.First().DisplayName);
+        Assert.Equal(basket.Items.OrderBy(line => line.DisplayName).Select(line => (line.DisplayName, line.RowPrice)),
+            checkout.Items.Select(line => (line.DisplayName, line.RowPrice)));
+        Assert.Equal(48.50m, basket.SubTotal);
+        Assert.Equal(basket.SubTotal, checkout.SubTotal);
+        Assert.Equal(7.50m, checkout.Postage);
+        Assert.Equal(4m, checkout.SpecialDeliveryCost);
+        Assert.Equal(60m, checkout.Total);
+
+        var promotions = services.GetRequiredService<IPromotionRepository>();
+        var indigo = summary.Items[1].OptionId;
+        var now = DateTimeOffset.UtcNow;
+        var sale = new Promotion
+        {
+            Name = "Indigo sale",
+            Enabled = true,
+            DiscountAmount = 20m,
+            StartsAt = now.AddDays(-1),
+            EndsAt = now.AddDays(1),
+            QualifyingProducts = [new() { MerchId = print, OptionId = indigo }],
+            MaximumUsesPerOrder = 1
+        };
+        Assert.Null(await promotions.SavePromotionAsync(sale, token));
+        var other = new Promotion
+        {
+            Name = "Shop sale",
+            Enabled = true,
+            DiscountType = DiscountType.FixedAmount,
+            DiscountAmount = 1m,
+            QualifyingProducts = [new() { WholeShop = true }]
+        };
+        Assert.Null(await promotions.SavePromotionAsync(other, token));
+
+        // These offers must not affect an automatic sale, even if a caller supplies a code.
+        var reservations = services.GetRequiredService<IPromotionOrderRepository>();
+        summary.PromotionCode = "SECRET";
+        foreach (var excluded in new Promotion[]
+        {
+            new() { StartsAt = now.AddDays(2) },
+            new() { EndsAt = now.AddDays(-2) },
+            new() { Code = "OTHER" },
+            new() { MaximumTotalUses = 1 },
+            new() { Type = PromotionType.MoneyOff, Code = "SECRET", MaximumTotalUses = 1 },
+            new() { Type = PromotionType.BuyXGetY, MaximumTotalUses = 1, RewardProducts = [new() { WholeShop = true }] }
+        })
+        {
+            excluded.Name = "Excluded";
+            excluded.Enabled = true;
+            excluded.DiscountAmount = 90m;
+            excluded.QualifyingProducts = [new() { WholeShop = true }];
+            Assert.Null(await promotions.SavePromotionAsync(excluded, token));
+            if (excluded.MaximumTotalUses != null)
+            {
+                Assert.True(await reservations.TryReservePromotionsAsync(excluded.Id, [excluded.Id], token));
+            }
+        }
+
+        basket = await services.GetRequiredService<IBasketService>().GetDetailsAsync(summary, token);
+        checkout = await services.GetRequiredService<ICheckoutService>().GetCheckoutDetailsAsync(summary, token);
+        Assert.Equal(48.50m, basket.OriginalSubTotal);
+        Assert.Equal(5.80m, basket.Discount);
+        Assert.Equal(42.70m, basket.SubTotal);
+        Assert.Equal(4, basket.Items.Count);
+        Assert.Equal(11.20m, Assert.Single(basket.Items, i => i.PromotionId == sale.Id).UnitPrice);
+        Assert.Equal(basket.SubTotal, checkout.SubTotal);
+        Assert.Equal(basket.Discount, checkout.Discount);
+        Assert.Equal(7.50m, checkout.Postage);
+        Assert.Equal(4m, checkout.SpecialDeliveryCost);
+        Assert.Equal(54.20m, checkout.Total);
+
+        var disabled = new PromotionService(Options.Create(new ECommerceOptions()), promotions);
+        var merch = services.GetRequiredService<IMerchRepository>();
+        var catalogue = await merch.GetMerchFlattenedAsync(token);
+        var fullPrice = await disabled.CalculateAsync(new BasketPricing(summary, catalogue), token);
+        Assert.Equal(48.50m, fullPrice.SubTotal);
+        var product = catalogue.Single(p => p.Id == print);
+        Assert.All(await disabled.GetProductPricesAsync(product, token), item => Assert.Equal(14m, item.UnitPrice));
+
+        sale.RequiredQuantity = 2;
+        sale.MaximumUsesPerOrder = 2;
+        Assert.Null(await promotions.SavePromotionAsync(sale, token));
+        var pricing = services.GetRequiredService<IPromotionService>();
+        var cards = await pricing.GetProductPricesAsync(product, token);
+        Assert.All(cards, item => Assert.Equal(13m, item.UnitPrice));
+        var qualified = await pricing.CalculateAsync(new BasketPricing(summary, catalogue), token);
+        Assert.Equal(7.60m, qualified.Discount);
+
+        var code = new Promotion
+        {
+            Name = "Mailing list",
+            Code = "SAVE10",
+            Type = PromotionType.MoneyOff,
+            DiscountAmount = 10m,
+            DiscountType = DiscountType.FixedAmount,
+            QualifyingProducts = [new() { WholeShop = true }],
+            MinimumSpend = 25m,
+            Enabled = true
+        };
+        Assert.Null(await promotions.SavePromotionAsync(code, token));
+        summary.PromotionCode = " save10 ";
+        summary.Items = [summary.Items[1], summary.Items[2]];
+        basket = await services.GetRequiredService<IBasketService>().GetDetailsAsync(summary, token);
+        checkout = await services.GetRequiredService<ICheckoutService>().GetCheckoutDetailsAsync(summary, token);
+        Assert.Equal("SAVE10", basket.AppliedPromotionCode);
+        Assert.Equal(basket.AppliedPromotionCode, checkout.AppliedPromotionCode);
+        Assert.Equal(basket.PromotionCodeMessage, checkout.PromotionCodeMessage);
+        Assert.Equal(10m, checkout.Discount);
+        Assert.Equal(26.50m, checkout.Total);
+        Assert.Equal(4m, checkout.SpecialDeliveryCost);
+        Assert.Equal(4.50m, checkout.Postage);
+        Assert.Null((await disabled.CalculateAsync(new BasketPricing(summary, catalogue), token)).AppliedPromotionCode);
+        summary.Items.RemoveAt(1);
+        code.MinimumSpend = 16;
+        Assert.Null(await promotions.SavePromotionAsync(code, token));
+        checkout = await services.GetRequiredService<ICheckoutService>().GetCheckoutDetailsAsync(summary, token);
+        Assert.Null(checkout.AppliedPromotionCode);
+        Assert.Contains("£2.00", checkout.PromotionCodeMessage);
+        Assert.Equal(1m, checkout.Discount);
+
+        foreach (var promotion in await promotions.GetPromotionsAsync(token))
+        {
+            await promotions.RemovePromotionAsync(promotion.Id, token);
+        }
+
+        var pair = new Promotion
+        {
+            Name = "Print and notes",
+            Enabled = true,
+            Type = PromotionType.BuyXGetY,
+            DiscountAmount = 50m,
+            MaximumUsesPerOrder = 1,
+            QualifyingProducts = [new() { MerchId = print, OptionId = indigo }],
+            RewardProducts = [new() { MerchId = "64b700000000000000000002" }]
+        };
+        Assert.Null(await promotions.SavePromotionAsync(pair, token));
+        summary.PromotionCode = null;
+        var notes = new BasketItemSummary { MerchId = pair.RewardProducts.Single().MerchId };
+        summary.Items.Add(notes);
+        summary.Items.Add(notes);
+        basket = await services.GetRequiredService<IBasketService>().GetDetailsAsync(summary, token);
+        checkout = await services.GetRequiredService<ICheckoutService>().GetCheckoutDetailsAsync(summary, token);
+        Assert.Equal(3.25m, basket.Discount);
+        Assert.Equal(23.75m, basket.SubTotal);
+        Assert.Equal(basket.SubTotal, checkout.SubTotal);
+        Assert.Equal(6m, checkout.Postage);
+        Assert.Equal(4m, checkout.SpecialDeliveryCost);
+        Assert.Equal(33.75m, checkout.Total);
+        Assert.Equal(3.25m, Assert.Single(checkout.Items, i => i.UnitDiscount > 0).UnitPrice);
+        Assert.Equal(0m, (await disabled.CalculateAsync(new BasketPricing(summary, catalogue), token)).Discount);
+        summary.Items.RemoveAt(0);
+        checkout = await services.GetRequiredService<ICheckoutService>().GetCheckoutDetailsAsync(summary, token);
+        Assert.Equal(13m, checkout.SubTotal);
+        Assert.Equal(0m, checkout.Discount);
+        await promotions.RemovePromotionAsync(pair.Id, token);
     }
 
     [Theory]

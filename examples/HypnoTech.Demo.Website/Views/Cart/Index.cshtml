@@ -13,16 +13,29 @@
         <p data-bind="visible: items().length === 0">Your basket is empty.</p>
         <div data-bind="foreach: items" data-testid="cart-items">
             <div class="cart-row">
-                <div><strong data-bind="text: displayName"></strong><span>Quantity <span data-bind="text: quantity"></span></span></div>
-                <div><strong data-bind="text: formattedRowPrice"></strong><button class="text-button" type="button" data-bind="click: $parent.removeItem">Remove</button></div>
+                <div>
+                    <strong data-bind="text: displayName"></strong>
+                    <small class="sale-saving" data-bind="visible: discount, text: promotionName"></small>
+                    <span>Quantity <span data-bind="text: quantity"></span></span>
+                </div>
+                <div class="cart-line-price">
+                    <s data-bind="visible: discount, text: formattedOriginalRowPrice"></s>
+                    <strong data-bind="text: formattedRowPrice"></strong>
+                    <button class="text-button" type="button" data-bind="click: $parent.removeItem">Remove</button>
+                </div>
             </div>
         </div>
+        @await Html.PartialAsync("_BasketRewards")
         <button class="text-button" type="button" data-bind="click: clearCart, visible: items().length > 0">Clear basket</button>
     </div>
     <aside class="order-summary">
         <h2>Summary</h2>
-        <dl><div class="total"><dt>Items</dt><dd data-bind="text: formattedSubtotal">£0.00</dd></div></dl>
+        @await Html.PartialAsync("_DiscountCode")
+        <dl>
+            <div class="sale-saving" data-bind="visible: discount"><dt>You save</dt><dd data-bind="text: formattedDiscount"></dd></div>
+            <div class="total"><dt>Subtotal</dt><dd data-bind="text: formattedSubtotal">£0.00</dd></div>
+        </dl>
         <a class="button button-primary" asp-controller="Checkout" asp-action="Index" data-bind="css: { disabled: items().length === 0 }">Review demo checkout</a>
-        <div class="checkout-safety is-visible" data-testid="demo-checkout-safety"><strong>No payment provider is connected.</strong><p>The checkout demonstrates calculation only.</p></div>
+        <div class="checkout-safety is-visible" data-testid="demo-checkout-safety"><strong>Demo orders only.</strong><p>No real payments or deliveries.</p></div>
     </aside>
 </section>

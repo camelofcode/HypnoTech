@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HypnoTech.Cms.FormMemberImplementations;
+using HypnoTech.Cms.Forms.Controls;
 using HypnoTech.Common.Security;
 using Xunit;
 
@@ -179,6 +180,33 @@ public sealed class FormClassMappingTests : IDisposable
         Assert.Equal(800, gallery.MaxHeight);
     }
 
+    [Fact]
+    public void Nested_labels_change_validation_text_without_changing_member_names_or_ids()
+    {
+        var mapping = new FormClassMapping<TestArticle>();
+        var list = mapping.MapListInputMember<TestSection, List<TestSection>>(article => article.Sections);
+        list.MapTextInputMember(item => item.Name, isNameField: true).WithDisplayText("Section name").Required();
+        list.MapRichTextInputMember(item => item.Notes).WithDisplayText("Extra notes").Required(plural: true);
+        list.MapTextInputMember(item => item.Order).WithDisplayText("");
+
+        var control = Assert.IsType<ListInputFormControl<TestSection>>(list.GetControl());
+        Assert.Equal("name", control.NameColumnField);
+        Assert.Collection(control.Validation,
+            name =>
+            {
+                Assert.Equal("Section name", name.DisplayName);
+                Assert.Equal("name", name.Name);
+                Assert.Equal("name-input-Sections", name.Id);
+                Assert.True(name.IsRequired);
+            },
+            notes =>
+            {
+                Assert.Equal("Extra notes", notes.DisplayName);
+                Assert.True(notes.IsPlural);
+            },
+            order => Assert.Equal("Order", order.DisplayName));
+    }
+
     public sealed class TestArticle
     {
         public string Id { get; set; }
@@ -208,6 +236,7 @@ public sealed class FormClassMappingTests : IDisposable
     {
         public string Id { get; set; }
         public string Name { get; set; }
+        public string Notes { get; set; }
         public int Order { get; set; }
     }
 

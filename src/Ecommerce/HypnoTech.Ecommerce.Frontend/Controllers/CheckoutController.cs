@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using HypnoTech.Ecommerce.Frontend.Services.Interfaces;
 using HypnoTech.Ecommerce.Models;
 using HypnoTech.Ecommerce.Models.Basket;
@@ -17,9 +18,10 @@ namespace HypnoTech.Ecommerce.Frontend.Controllers
             _checkoutService = checkoutService;
         }
 
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<IActionResult> Index()
         {
-            return View(await _checkoutService.GetCheckoutAsync(HttpContext.RequestAborted));
+            return View(await _checkoutService.GetCheckoutAsync(TempData["StripeRetry"] as string, HttpContext.RequestAborted));
         }
 
         [HttpPost]
@@ -45,6 +47,43 @@ namespace HypnoTech.Ecommerce.Frontend.Controllers
             }
 
             return Ok(response);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [SkipStatusCodePages]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> PayWithStripe(CheckoutSummary summary, PostageAddress address)
+        {
+            return Ok(await _checkoutService.PayWithStripeAsync(summary, address, HttpContext.RequestAborted));
+        }
+
+        [HttpPost]
+        [SkipStatusCodePages]
+        [IgnoreAntiforgeryToken]
+        public async Task<IActionResult> StripeWebhook()
+        {
+            using var reader = new StreamReader(Request.Body);
+            var body = await reader.ReadToEndAsync(HttpContext.RequestAborted);
+            return await _checkoutService.StripeWebhookAsync(
+                body, Request.Headers["Stripe-Signature"], HttpContext.RequestAborted)
+                ? Ok() : BadRequest();
+        }
+
+        [HttpGet]
+        [SkipStatusCodePages]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> StripeReturn([FromQuery(Name = "session_id")] string sessionId)
+        {
+            var result = await _checkoutService.GetStripeReturnAsync(sessionId, HttpContext.RequestAborted);
+            if (result.Status == "RETRY")
+            {
+                TempData["StripeRetry"] = sessionId;
+                return RedirectToAction(nameof(Index));
+            }
+            // Existing host views use the status string as their model.
+            ViewData[nameof(Order)] = result.Order;
+            return result.Status == null ? NotFound() : View(model: result.Status);
         }
 
         public async Task<IActionResult> Complete(string payerId, string paymentId)

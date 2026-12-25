@@ -20,6 +20,17 @@ namespace HypnoTech.Ecommerce.Frontend.Services
     public class PayPalService : IPayPalService
     {
         private readonly IConfigAdminRepository _configRepository;
+        private readonly CheckoutConfiguration _checkoutConfiguration;
+
+        public PayPalService(IConfigAdminRepository config, CheckoutConfiguration checkoutConfiguration) : this(config)
+        {
+            _checkoutConfiguration = checkoutConfiguration;
+        }
+
+        private async Task<PaypalConfig> GetPaypalAsync(CancellationToken cancellationToken) =>
+            (_checkoutConfiguration == null
+                ? await _configRepository.GetConfigAsync(cancellationToken)
+                : await _checkoutConfiguration.GetAsync(cancellationToken)).Paypal;
 
         public PayPalService(IConfigAdminRepository config)
         {
@@ -31,7 +42,11 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             PostageAddress address,
             CancellationToken cancellationToken = default)
         {
-            var config = (await _configRepository.GetConfigAsync(cancellationToken)).Paypal;
+            var config = await GetPaypalAsync(cancellationToken);
+            if (config == null)
+            {
+                return PaypalCreateResponse.Invalid("PayPal checkout is unavailable.");
+            }
             var client = BuildClient(config);
             PaymentCreateRequest request = new PaymentCreateRequest();
             request.RequestBody(BuildPayment(details, address, config));
@@ -56,7 +71,11 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             string payerId,
             CancellationToken cancellationToken = default)
         {
-            var config = (await _configRepository.GetConfigAsync(cancellationToken)).Paypal;
+            var config = await GetPaypalAsync(cancellationToken);
+            if (config == null || paymentId?.StartsWith("cs_", StringComparison.Ordinal) == true)
+            {
+                return new PaypalExecuteResponse { Status = "INVALID" };
+            }
             var client = BuildClient(config);
             var request = new PaymentExecuteRequest(paymentId)
             {
@@ -88,9 +107,14 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             if (result.State.ToLowerInvariant() == "created")
             {
                 var redirectUrl = result.Links.FirstOrDefault(p => p.Method == "REDIRECT")?.Href;
-                return PaypalCreateResponse.Success(
-                    result.ToOrder(details.DownloadCodeIds),
-                    redirectUrl);
+                var order = result.ToOrder(details.DownloadCodeIds);
+                if (details.Discount > 0)
+                {
+                    // PayPal returns paid prices without the original promotion allocations.
+                    order.Items = details.ToOrderItems();
+                }
+                order.TrackingSurcharge = details.Tracked ? details.TrackingSurcharge : null;
+                return PaypalCreateResponse.Success(order, redirectUrl);
             }
 
             throw new Exception("Paypal Failed:" + result.FailureReason);

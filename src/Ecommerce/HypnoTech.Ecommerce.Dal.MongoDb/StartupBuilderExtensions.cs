@@ -43,6 +43,44 @@ namespace HypnoTech.Ecommerce.Dal.MongoDb
             {
                 cm.MapMember(c => c.Alone).SetElementName("alone").SetSerializer(new DecimalSerializer(BsonType.Decimal128));
                 cm.MapMember(c => c.WithOthers).SetElementName("withOthers").SetSerializer(new DecimalSerializer(BsonType.Decimal128));
+                cm.MapMember(c => c.TrackingSurcharge).SetElementName("trackingSurcharge").SetIgnoreIfNull(true)
+                    .SetSerializer(new NullableSerializer<decimal>(new DecimalSerializer(BsonType.Decimal128)));
+            });
+
+            BsonClassMapRegistration.RegisterIfNeeded<Promotion>(cm =>
+            {
+                cm.MapMember(p => p.Id).SetElementName("_id").SetSerializer(new StringSerializer(BsonType.ObjectId));
+                cm.MapMember(p => p.Name).SetElementName("name");
+                cm.MapMember(p => p.Enabled).SetElementName("enabled");
+                cm.MapMember(p => p.Type).SetElementName("type");
+                cm.MapMember(p => p.Code).SetElementName("code");
+                cm.MapMember(p => p.StartsAt).SetElementName("startsAt")
+                    .SetSerializer(new NullableSerializer<DateTimeOffset>(new DateTimeOffsetSerializer(BsonType.DateTime)));
+                cm.MapMember(p => p.EndsAt).SetElementName("endsAt")
+                    .SetSerializer(new NullableSerializer<DateTimeOffset>(new DateTimeOffsetSerializer(BsonType.DateTime)));
+                cm.MapMember(p => p.QualifyingProducts).SetElementName("qualifyingProducts");
+                cm.MapMember(p => p.RewardProducts).SetElementName("rewardProducts");
+                cm.MapMember(p => p.MinimumSpend).SetElementName("minimumSpend").SetSerializer(new DecimalSerializer(BsonType.Decimal128));
+                cm.MapMember(p => p.RequiredQuantity).SetElementName("requiredQuantity");
+                cm.MapMember(p => p.RewardQuantity).SetElementName("rewardQuantity");
+                cm.MapMember(p => p.DiscountType).SetElementName("discountType");
+                cm.MapMember(p => p.DiscountAmount).SetElementName("discountAmount").SetSerializer(new DecimalSerializer(BsonType.Decimal128));
+                cm.MapMember(p => p.MaximumUsesPerOrder).SetElementName("maximumUsesPerOrder");
+                cm.MapMember(p => p.MaximumTotalUses).SetElementName("maximumTotalUses");
+                cm.MapMember(p => p.ReservedUses).SetElementName("reservedUses");
+                cm.MapMember(p => p.RedeemedUses).SetElementName("redeemedUses");
+                // The repository owns the reservation IDs. They never enter an admin edit.
+                cm.SetIgnoreExtraElements(true);
+            });
+
+            BsonClassMapRegistration.RegisterIfNeeded<PromotionProductSelection>(cm =>
+            {
+                cm.MapMember(p => p.WholeShop).SetElementName("wholeShop");
+                cm.MapMember(p => p.Category).SetElementName("category");
+                cm.MapMember(p => p.SubCategory).SetElementName("subcategory");
+                cm.MapMember(p => p.FormatId).SetElementName("formatId");
+                cm.MapMember(p => p.MerchId).SetElementName("merchId");
+                cm.MapMember(p => p.OptionId).SetElementName("optionId");
             });
 
             BsonClassMapRegistration.RegisterIfNeeded<DownloadCodeCollection>(cm =>
@@ -59,15 +97,27 @@ namespace HypnoTech.Ecommerce.Dal.MongoDb
                 cm.MapMember(c => c.AssignedTo).SetElementName("assignedto");
             });
 
+            BsonClassMapRegistration.RegisterIfNeeded<DeliveryDiscount>(cm =>
+            {
+                cm.MapMember(d => d.PromotionId).SetElementName("promotionId");
+                cm.MapMember(d => d.PromotionName).SetElementName("promotionName");
+                cm.MapMember(d => d.PromotionCode).SetElementName("promotionCode").SetIgnoreIfNull(true);
+                cm.MapMember(d => d.Amount).SetElementName("amount").SetSerializer(new DecimalSerializer(BsonType.Decimal128));
+            });
+
             BsonClassMapRegistration.RegisterIfNeeded<Order>(cm =>
             {
                 cm.MapMember(c => c.DateTime).SetElementName("createdDate").SetSerializer(new DateTimeSerializer(BsonType.DateTime));
                 cm.MapMember(c => c.PaymentId).SetElementName("paymentId");
+                cm.MapMember(c => c.PromotionReservationId).SetElementName("promotionReservationId").SetIgnoreIfNull(true);
                 cm.MapMember(c => c.SaleId).SetElementName("saleId");
                 cm.MapMember(c => c.SaleUrl).SetElementName("saleUrl");
                 cm.MapMember(c => c.PayerId).SetElementName("payerId");
                 cm.MapMember(c => c.Status).SetElementName("status");
                 cm.MapMember(c => c.Tracked).SetElementName("tracked").SetSerializer(new BooleanSerializer(BsonType.Boolean));
+                cm.MapMember(c => c.TrackingSurcharge).SetElementName("trackingSurcharge").SetIgnoreIfNull(true)
+                    .SetSerializer(new NullableSerializer<decimal>(new DecimalSerializer(BsonType.Decimal128)));
+                cm.MapMember(c => c.DeliveryDiscount).SetElementName("deliveryDiscount").SetIgnoreIfNull(true);
                 cm.MapMember(c => c.Postage).SetElementName("postage").SetSerializer(new DecimalSerializer(BsonType.Decimal128));
                 cm.MapMember(c => c.Total).SetElementName("total").SetSerializer(new DecimalSerializer(BsonType.Decimal128));
                 cm.MapMember(c => c.SubTotal).SetElementName("subTotal").SetSerializer(new DecimalSerializer(BsonType.Decimal128));
@@ -82,6 +132,11 @@ namespace HypnoTech.Ecommerce.Dal.MongoDb
                 cm.MapMember(c => c.Item).SetElementName("item");
                 cm.MapMember(c => c.Quantity).SetElementName("quantity").SetSerializer(new Int32Serializer(BsonType.Int32));
                 cm.MapMember(c => c.RowPrice).SetElementName("rowPrice").SetSerializer(new DecimalSerializer(BsonType.Decimal128));
+                cm.MapMember(c => c.UnitDiscount).SetElementName("unitDiscount").SetIgnoreIfNull(true)
+                    .SetSerializer(new NullableSerializer<decimal>(new DecimalSerializer(BsonType.Decimal128)));
+                cm.MapMember(c => c.PromotionId).SetElementName("promotionId").SetIgnoreIfNull(true);
+                cm.MapMember(c => c.PromotionName).SetElementName("promotionName").SetIgnoreIfNull(true);
+                cm.MapMember(c => c.PromotionCode).SetElementName("promotionCode").SetIgnoreIfNull(true);
             });
 
             BsonClassMapRegistration.RegisterIfNeeded<PostageAddress>(cm =>
@@ -135,6 +190,7 @@ namespace HypnoTech.Ecommerce.Dal.MongoDb
             ModelRegistry.Register(typeof(MerchItem), "merches", "Merch");
             ModelRegistry.Register(typeof(MerchCategoryType), "merchcategorytypes", "Merch Categories");
             ModelRegistry.Register(typeof(PostageProfile), "postageprofiles", "Postage Profiles");
+            ModelRegistry.Register(typeof(Promotion), "promotions", "Promotions");
             ModelRegistry.Register(typeof(DownloadCodeCollection), "downloadcodes", "Download Codes");
         }
     }

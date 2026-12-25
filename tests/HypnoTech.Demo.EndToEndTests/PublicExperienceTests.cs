@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Playwright;
 using Xunit;
@@ -11,6 +13,36 @@ public sealed class PublicExperienceTests : DemoPageTest
         : base(fixture)
     {
     }
+
+    [Fact]
+    public Task Checkout_with_one_preselected_country_requests_one_initial_quote() =>
+        RunJourneyAsync(nameof(Checkout_with_one_preselected_country_requests_one_initial_quote), async page =>
+        {
+            await page.GotoAsync($"{Fixture.WebsiteUrl}/shop/lantern-house-risograph");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Add to basket", Exact = true }).ClickAsync();
+            await Assertions.Expect(page.GetByTestId("persistent-basket")).ToContainTextAsync("£14.00");
+
+            // A domestic-only host can bind the country to a single option at page load.
+            await page.RouteAsync("**/Checkout", async route =>
+            {
+                var response = await route.FetchAsync();
+                var html = Regex.Replace(await response.TextAsync(), """<select id="checkout-country"[^>]*></select>""",
+                    """<select id="checkout-country" data-bind="value: countryCode"><option value="GB">UK</option></select>""");
+                await route.FulfillAsync(new() { Response = response, Body = html });
+            });
+            var quotes = 0;
+            page.Request += (_, request) =>
+            {
+                if (request.Url.Contains("/Checkout/GetDetails"))
+                {
+                    Interlocked.Increment(ref quotes);
+                }
+            };
+
+            await page.GotoAsync($"{Fixture.WebsiteUrl}/Checkout");
+            await Assertions.Expect(page.Locator(".total dd")).ToHaveTextAsync("£17.50");
+            Assert.Equal(1, quotes);
+        });
 
     [Fact]
     public Task Media_player_gallery_basket_and_calculation_only_checkout_work() =>

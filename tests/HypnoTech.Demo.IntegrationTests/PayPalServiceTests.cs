@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using HypnoTech.Common.Dal.Repositories;
@@ -36,11 +37,33 @@ public sealed class PayPalServiceTests
 
         Assert.Equal("SUCCESS", response.Status);
         Assert.Equal("PAY-SYNTHETIC", response.Order.PaymentId);
+        Assert.Equal("CREATED", response.Order.Status);
+        Assert.Equal("GB", response.Order.Address.CountryCode);
+        Assert.Equal("1 Example Street", response.Order.Address.Address1);
+        Assert.Equal(14m, response.Order.SubTotal);
+        Assert.Equal(3.50m, response.Order.Postage);
         Assert.Equal(17.50m, response.Order.Total);
         Assert.Equal("https://example.test/approve/PAY-SYNTHETIC", response.RedirectUrl);
         Assert.Contains("/v1/oauth2/token", api.RequestPaths);
         Assert.Contains("/v1/payments/payment", api.RequestPaths);
         Assert.Contains("\"total\":\"17.50\"", api.CreateRequestBody);
+    }
+
+    [Fact]
+    public async Task CreatePaymentAsync_includes_the_selected_tracking_surcharge_in_shipping()
+    {
+        await using var api = await PayPalApiStub.StartAsync();
+        var service = CreateService(api.BaseUrl);
+
+        var response = await service.CreatePaymentAsync(
+            CreateCheckoutDetails(tracked: true), CreateAddress(), TestContext.Current.CancellationToken);
+
+        Assert.Contains("\"shipping\":\"5.75\"", api.CreateRequestBody);
+        Assert.Contains("\"custom\":\"tracked\"", api.CreateRequestBody);
+        Assert.True(response.Order.Tracked);
+        Assert.Equal(2.25m, response.Order.SpecialDeliveryCost);
+        Assert.Equal(5.75m, response.Order.Postage);
+        Assert.Equal(19.75m, response.Order.Total);
     }
 
     [Fact]
@@ -77,7 +100,7 @@ public sealed class PayPalServiceTests
         Assert.Contains("/v1/payments/payment/PAY-SYNTHETIC/execute", api.RequestPaths);
     }
 
-    private static PayPalService CreateService(string baseUrl)
+    internal static PayPalService CreateService(string baseUrl)
     {
         var config = new Config
         {
@@ -93,9 +116,9 @@ public sealed class PayPalServiceTests
         return new TestPayPalService(new StubConfigRepository(config), baseUrl);
     }
 
-    private static CheckoutDetails CreateCheckoutDetails()
+    private static CheckoutDetails CreateCheckoutDetails(bool tracked = false)
     {
-        var details = new CheckoutDetails(specialDelivery: false);
+        var details = new CheckoutDetails(tracked);
         details.AddItem(
             new BasketItemSummary { MerchId = "synthetic-item" },
             new MerchItem
@@ -107,7 +130,7 @@ public sealed class PayPalServiceTests
             },
             new PostageProfile
             {
-                UnitedKingdom = new PostageRegion { Alone = 3.50m, WithOthers = 1m }
+                UnitedKingdom = new PostageRegion { Alone = 3.50m, WithOthers = 1m, TrackingSurcharge = 2.25m }
             },
             "UK");
         return details;
@@ -168,7 +191,7 @@ public sealed class PayPalServiceTests
         }
     }
 
-    private sealed class PayPalApiStub : IAsyncDisposable
+    internal sealed class PayPalApiStub : IAsyncDisposable
     {
         private readonly WebApplication _application;
 
@@ -227,26 +250,17 @@ public sealed class PayPalServiceTests
                     return;
                 }
 
-                await context.Response.WriteAsync(
-                    """
-                    {
-                      "id":"PAY-SYNTHETIC",
-                      "intent":"sale",
-                      "state":"created",
-                      "create_time":"2026-11-06T12:00:00Z",
-                      "payer":{"payment_method":"paypal"},
-                      "transactions":[{
-                        "amount":{"total":"17.50","currency":"GBP","details":{"subtotal":"14.00","tax":"0.00","shipping":"3.50"}},
-                        "custom":"standard",
-                        "item_list":{
-                          "items":[{"name":"Synthetic print","quantity":"1","price":"14.00","tax":"0.00","currency":"GBP"}],
-                          "shipping_address":{"recipient_name":"Synthetic Buyer","line1":"1 Example Street","city":"Exampleton","country_code":"GB","postal_code":"EX1 1EX","state":"Example Region"}
-                        }
-                      }],
-                      "links":[{"href":"https://example.test/approve/PAY-SYNTHETIC","rel":"approval_url","method":"REDIRECT"}]
-                    }
-                    """,
-                    context.RequestAborted);
+                using var request = JsonDocument.Parse(stub.CreateRequestBody);
+                await context.Response.WriteAsJsonAsync(new
+                {
+                    id = "PAY-SYNTHETIC",
+                    intent = "sale",
+                    state = "created",
+                    create_time = "2026-11-06T12:00:00Z",
+                    payer = new { payment_method = "paypal" },
+                    transactions = request.RootElement.GetProperty("transactions"),
+                    links = new[] { new { href = "https://example.test/approve/PAY-SYNTHETIC", rel = "approval_url", method = "REDIRECT" } }
+                }, context.RequestAborted);
             });
 
             application.MapPost("/v1/payments/payment/{paymentId}/execute", async context =>
