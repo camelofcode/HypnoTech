@@ -92,11 +92,15 @@ Upgrade all hosts sharing a configuration before changing the settings.
 
 ## Payment provider configuration
 
-On the 1.2 branch, `Ecommerce:Providers` controls the tabs under **Settings →
+From 1.2, `Ecommerce:Providers` controls the tabs under **Settings →
 Configuration** when `Ecommerce:Enabled` is true. Use `["Paypal"]`, `["Stripe"]`,
 `["Paypal", "Stripe"]` or `[]`. Names are case-insensitive. Omitting the list
 keeps the original PayPal tab. Disabled ecommerce hides both tabs. Editing
 other settings preserves the credentials of hidden providers.
+
+The CMS resolves `ConfigController` through dependency injection. Code that
+constructs the controller directly or calls its base constructor must now
+pass `IConfiguration` after `IConfigAdminRepository`.
 
 Stripe starts disabled in Sandbox mode. Like PayPal, it stores one set of
 credentials. Switching modes leaves the saved values unchanged. Enter the
@@ -169,10 +173,10 @@ combined `Postage` and `Tracked` flag. New tracked orders also record the
 surcharge separately. Historical orders have no recorded breakdown and retain
 their original totals.
 
-From 1.2.0-rc.2, the editor accepts zero for first and additional item prices
-and tracking surcharges. A zero surcharge offers tracking at the standard
-price. A missing surcharge disables tracking. This validation change needs
-no migration from RC1. The RC1 editor cannot save profiles containing zeroes.
+The editor accepts zero for first and additional item prices and tracking
+surcharges. A zero surcharge offers tracking at the standard price. A missing
+surcharge disables tracking. A mixed basket offers tracking when every item
+supports it in the selected region and charges the highest surcharge once.
 
 - MongoDB omits `trackingSurcharge` when absent. No data migration is needed.
   Upgrade both hosts together. Before rolling back, back up and remove that

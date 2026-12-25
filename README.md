@@ -21,17 +21,15 @@ models, rendering, or data-access design.
 
 ## Status
 
-[1.2.0-rc.3](docs/releases/v1.2.0-rc.3.md) is a release candidate for testing.
-Stripe return pages can show the buyer's saved order. Checkout requests one
-initial delivery quote, including when the shop preselects a country.
+[1.2.0](docs/releases/v1.2.0.md) is the stable release. It adds embedded
+Stripe Checkout, promotions and regional tracked delivery alongside PayPal v1.
 Try the [Stripe sandbox checkout](examples/README.md#try-stripe-in-the-sandbox)
-and [promotion editor](examples/README.md#promotions) in Lantern House. Review
-the [database changes](docs/compatibility.md#payment-provider-configuration)
-before upgrading Admin and Website, even if you keep Stripe and promotions disabled.
+and [promotion editor](examples/README.md#promotions) in Lantern House.
 
-[1.1.3](docs/releases/v1.1.3.md) remains the stable release. It fixes email
-delivery for SMTP providers that require STARTTLS or a custom port. See the
-[upgrade notes](docs/compatibility.md#smtp-settings) before updating a relational host.
+When upgrading from 1.1, switch to the [camelofdoom NuGet feed](docs/nuget-packaging-plan.md#restore-packages)
+and review the [database changes](docs/compatibility.md#payment-provider-configuration)
+before updating Admin and Website. Relational hosts need migrations even
+if Stripe and promotions stay disabled.
 
 Version 1.1 adds shared EF Core 10 implementations plus thin PostgreSQL and SQL Server
 adapters. Both real databases pass the inherited CMS, Common, Ecommerce, Media, and
