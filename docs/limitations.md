@@ -1,7 +1,6 @@
 # Known limitations
 
-These limits apply to the [1.2 release candidate](releases/v1.2.0-rc.3.md).
-The stable release is [1.1.3](releases/v1.1.3.md).
+These limits apply to [HypnoTech 1.2.0](releases/v1.2.0.md).
 
 ## Persistence
 
@@ -47,8 +46,8 @@ The stable release is [1.1.3](releases/v1.1.3.md).
 
 - Public `main` is async-only for repository and I/O-bound service contracts. The
   preserved `support/legacy-production` branch retains the historic synchronous API.
-- Version 1.0 established the stable public contract and version 1.1 remains backward-
-  compatible with it. Neither release promises source compatibility with the legacy
-  branch.
+- Version 1.2 changes the [`ConfigController` constructor](compatibility.md#payment-provider-configuration)
+  for direct callers. The standard CMS supplies both arguments through
+  dependency injection. The legacy branch has separate synchronous APIs.
 - The public Website remains intentionally independent of Admin/CMS mappings. A host
   may use separate read models or a different DAL for its public rendering needs.
